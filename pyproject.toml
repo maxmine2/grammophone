@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "grammophone"
+version = "1.0.0"
+description = "Russian GEC tool: spelling, punctuation, grammar"
+requires-python = ">=3.10"
+dependencies = [
+    "razdel",
+    "pymorphy3",
+    "pymorphy3-dicts-ru",
+    "stanza",
+    "requests",
+    "transformers>=4.40",
+    "huggingface_hub",
+    "sentencepiece",
+    "safetensors",
+    "tqdm",
+    "numpy",
+]
+
+[project.scripts]
+grammophone = "grammophone.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
