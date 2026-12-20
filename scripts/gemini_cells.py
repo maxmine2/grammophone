@@ -90,7 +90,9 @@ subprocess.run(
     [sys.executable, "-m", "pip", "install", "-q", "-e", str(repo), "kagglehub", "pytest", "nbformat"],
     check=True,
 )
-print("grammophone code:", repo, ref)""",
+print("grammophone code:", repo, ref)
+if str(repo / "src") not in sys.path:
+    sys.path.insert(0, str(repo / "src"))""",
     ),
     (
         "code",
@@ -230,9 +232,39 @@ display(HTML(filename="report.html"))""",
     ),
     (
         "code",
-        """from pathlib import Path
+        """import importlib
+import subprocess
+import sys
+from pathlib import Path
 from IPython.display import Markdown, display
-from grammophone.analysis import evaluate_markdown, run_stats_markdown
+
+REPO_DIR = Path("/content/grammophone")
+if not (REPO_DIR / "src" / "grammophone" / "analysis.py").is_file():
+    if not (REPO_DIR / ".git").is_dir():
+        subprocess.run(
+            [
+                "git", "clone", "--depth", "1", "--branch", "latest",
+                "https://github.com/maxmine2/grammophone.git", str(REPO_DIR),
+            ],
+            check=True,
+        )
+    else:
+        subprocess.run(
+            ["git", "-C", str(REPO_DIR), "fetch", "--depth", "1", "origin", "latest"],
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(REPO_DIR), "checkout", "-f", "FETCH_HEAD"],
+            check=True,
+        )
+    subprocess.run(
+        [sys.executable, "-m", "pip", "install", "-q", "-e", str(REPO_DIR)],
+        check=True,
+    )
+if str(REPO_DIR / "src") not in sys.path:
+    sys.path.insert(0, str(REPO_DIR / "src"))
+importlib.invalidate_caches()
+import grammophone.analysis as analysis
 
 gold_candidates = [
     Path("/content/gold.m2"),
@@ -241,9 +273,9 @@ gold_candidates = [
 ]
 GOLD_PATH = next((p for p in gold_candidates if p.is_file()), None)
 if GOLD_PATH is not None:
-    display(Markdown(evaluate_markdown("out.m2", str(GOLD_PATH), "debug.json")))
+    display(Markdown(analysis.evaluate_markdown("out.m2", str(GOLD_PATH), "debug.json")))
 else:
-    display(Markdown(run_stats_markdown("debug.json")))""",
+    display(Markdown(analysis.run_stats_markdown("debug.json")))""",
     ),
     (
         "code",
@@ -251,8 +283,12 @@ else:
 import sys
 from pathlib import Path
 from IPython.display import Markdown, display
-from grammophone.analysis import render_check_examples_markdown
 from grammophone.colab_helpers import run_cli
+
+REPO_DIR = Path("/content/grammophone")
+if str(REPO_DIR / "src") not in sys.path:
+    sys.path.insert(0, str(REPO_DIR / "src"))
+import grammophone.analysis as analysis
 
 RUN_ALL_DATA_CHECK = True
 EVAL_JSON = Path("/content/eval_summary.json")
@@ -269,7 +305,7 @@ if RUN_ALL_DATA_CHECK:
     print("check_examples exit code:", code)
     if EVAL_JSON.is_file():
         payload = json.loads(EVAL_JSON.read_text(encoding="utf-8"))
-        display(Markdown(render_check_examples_markdown(payload)))
+        display(Markdown(analysis.render_check_examples_markdown(payload)))
 else:
     print("all-data check skipped; set RUN_ALL_DATA_CHECK = True to run")""",
     ),

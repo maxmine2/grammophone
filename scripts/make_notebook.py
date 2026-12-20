@@ -92,7 +92,9 @@ else:
     repo.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "clone", "--depth", "1", "--branch", ref, REPO_URL, str(repo)], check=True)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-e", str(repo)], check=True)
-print("grammophone code:", repo, ref)""",
+print("grammophone code:", repo, ref)
+if str(repo / "src") not in sys.path:
+    sys.path.insert(0, str(repo / "src"))""",
     ),
     (
         "code",
