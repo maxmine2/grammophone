@@ -15,7 +15,12 @@ BRACKETS = {"(", ")", "«", "»", '"', "„", "“", "”"}
 _URL_RE = re.compile(r"^(?:https?://|www\.)\S+$", re.IGNORECASE)
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _LATIN_RE = re.compile(r"[A-Za-z]")
+_CYRILLIC_RE = re.compile(r"[А-Яа-яЁё]")
 _DIGIT_RE = re.compile(r"\d")
+_ORDINAL_RE = re.compile(
+    r"^\d+-(?:й|я|е|го|му|м|х|ми|ий|ый|ой|ая|ое|ые|ых|ым|ими)$"
+)
+_LATIN_HOMOGLYPHS = set("aceopxykmthbACEOPXYKMTHB")
 
 
 def norm(text: str) -> str:
@@ -39,7 +44,9 @@ def is_protected_token(token: str) -> bool:
         return True
     if token.startswith(("@", "#")):
         return True
-    if _LATIN_RE.search(token):
+    if _ORDINAL_RE.match(token):
+        return False
+    if _LATIN_RE.search(token) and not _CYRILLIC_RE.search(token):
         return True
     return bool(_DIGIT_RE.search(token))
 
@@ -74,7 +81,21 @@ def preprocess(text: str) -> list[Sentence]:
 
     sentences: list[Sentence] = []
     for idx, (sent_text, tokens) in enumerate(split_sentences(text)):
-        protected = {i for i, tok in enumerate(tokens) if is_protected_token(tok)}
+        protected: set[int] = set()
+        for i, tok in enumerate(tokens):
+            is_protected = is_protected_token(tok)
+            if (
+                is_protected
+                and len(tok) == 1
+                and tok in _LATIN_HOMOGLYPHS
+                and i > 0
+                and i + 1 < len(tokens)
+                and _CYRILLIC_RE.search(tokens[i - 1])
+                and _CYRILLIC_RE.search(tokens[i + 1])
+            ):
+                is_protected = False
+            if is_protected:
+                protected.add(i)
         sentences.append(
             Sentence(
                 idx=idx,
@@ -136,6 +157,16 @@ def drop_noise_edits(sentences: list[Sentence], edits_by_sentence: dict[int, lis
             if edit.frame != FRAME_O:
                 continue
             if edit_touches_protected(edit, sent.protected_o, len(sent.o_tokens)):
+                continue
+            old = sent.o_tokens[edit.start:edit.end]
+            allow_case = edit.type.startswith("caps.") and len(old) == len(edit.repl)
+            if allow_case and all(
+                a.lower() == b.lower() for a, b in zip(old, edit.repl)
+            ):
+                kept.append(edit)
+                continue
+            if edit.type.startswith("yo."):
+                kept.append(edit)
                 continue
             if is_noise_edit(sent.o_tokens, edit.start, edit.end, edit.repl):
                 continue
