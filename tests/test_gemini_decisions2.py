@@ -44,7 +44,8 @@ def test_gemini_decisions2_punct_colab(
         "doctor",
         "probe",
         "report",
-        "files.download",
+        "evaluate_markdown",
+        "render_check_examples_markdown",
         "check_examples.py",
         "tests/test_gemini_decisions2.py",
     ):

@@ -22,8 +22,10 @@ Then run all cells top to bottom; there is nothing to edit.
 - Weights are found automatically from `/content/punct_weights`, Google Drive
   (`/content/drive/MyDrive/punct_weights`), or Kaggle (the default model).
 - All modules (`spelling,punct,rules`) and all punctuation labels are enabled.
-- The optional all-data check is disabled by default; set
-  `RUN_ALL_DATA_CHECK = True` in its cell to run `scripts/check_examples.py`.""",
+- Evaluation is shown inline as tables (F1, failed sentences, most common
+  missed/spurious edits and quick fixes) instead of downloading files. Put a
+  reference in `/content/gold.m2` (or Drive) to score your own `input.txt`;
+  otherwise the all-data check below evaluates every example pair.""",
     ),
     (
         "code",
@@ -223,23 +225,36 @@ run_cli([
     "--input", str(INPUT_PATH),
     "--out", "report.html",
 ])
-display(HTML(filename="report.html"))
-if Path("out.txt").exists():
-    print(Path("out.txt").read_text(encoding="utf-8"))
-try:
-    from google.colab import files
-    for name in ("out.m2", "out.txt", "debug.json", "report.html"):
-        if Path(name).exists():
-            files.download(name)
-except Exception as exc:
-    print("download skipped:", exc)""",
+display(HTML(filename="report.html"))""",
     ),
     (
         "code",
-        """import sys
+        """from pathlib import Path
+from IPython.display import Markdown, display
+from grammophone.analysis import evaluate_markdown, run_stats_markdown
+
+gold_candidates = [
+    Path("/content/gold.m2"),
+    Path("/content/drive/MyDrive/gold.m2"),
+    INPUT_PATH.with_suffix(".gold.m2"),
+]
+GOLD_PATH = next((p for p in gold_candidates if p.is_file()), None)
+if GOLD_PATH is not None:
+    display(Markdown(evaluate_markdown("out.m2", str(GOLD_PATH), "debug.json")))
+else:
+    display(Markdown(run_stats_markdown("debug.json")))""",
+    ),
+    (
+        "code",
+        """import json
+import sys
+from pathlib import Path
+from IPython.display import Markdown, display
+from grammophone.analysis import render_check_examples_markdown
 from grammophone.colab_helpers import run_cli
 
-RUN_ALL_DATA_CHECK = False
+RUN_ALL_DATA_CHECK = True
+EVAL_JSON = Path("/content/eval_summary.json")
 if RUN_ALL_DATA_CHECK:
     code, eval_out = run_cli([
         sys.executable,
@@ -248,8 +263,12 @@ if RUN_ALL_DATA_CHECK:
         "--llm-backend", LLM_BACKEND,
         "--budget-usd", "0.05",
         "--weights-dir", RESOLVED_WEIGHTS,
+        "--json-out", str(EVAL_JSON),
     ])
     print("check_examples exit code:", code)
+    if EVAL_JSON.is_file():
+        payload = json.loads(EVAL_JSON.read_text(encoding="utf-8"))
+        display(Markdown(render_check_examples_markdown(payload)))
 else:
     print("all-data check skipped; set RUN_ALL_DATA_CHECK = True to run")""",
     ),

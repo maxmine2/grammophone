@@ -11,6 +11,7 @@ import os
 import sys
 import tempfile
 import time
+from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -31,6 +32,7 @@ from example_pairs import (  # noqa: E402
     load_benchmark,
     load_pairs,
 )
+from grammophone.analysis import analyze_m2, quick_fixes  # noqa: E402
 from grammophone.config import (  # noqa: E402
     Config,
     DEFAULT_MODULES,
@@ -38,6 +40,7 @@ from grammophone.config import (  # noqa: E402
     parse_csv,
     parse_punct_labels,
 )
+from grammophone.evaluate import compute_metrics  # noqa: E402
 from grammophone.m2 import apply_edits, detokenize, read_m2  # noqa: E402
 from grammophone.pipeline import run_pipeline  # noqa: E402
 from grammophone.textproc import preprocess, read_text  # noqa: E402
@@ -63,6 +66,7 @@ class PairCheck:
     note: str = ""
     failures: list[Failure] = field(default_factory=list)
     error: str = ""
+    analysis: dict[str, Any] = field(default_factory=dict)
 
     @property
     def all_clear(self) -> bool:
@@ -185,9 +189,17 @@ def check_pair(
                 f"{total} output sentences", [],
             )
         )
+    try:
+        pred_m2 = read_m2(out_path)
+        gold_m2 = read_m2(pair.gold_path)
+        if limit > 0:
+            gold_m2 = gold_m2[:limit]
+        analysis = analyze_m2(pred_m2, gold_m2, config.debug_json)
+    except Exception as exc:  # noqa: BLE001 - report, keep pair result
+        analysis = {"error": str(exc)}
     return PairCheck(
         pair.name, total, exact, baseline_errors, residual_errors,
-        time.time() - started, pair.note, failures,
+        time.time() - started, pair.note, failures, analysis=analysis,
     )
 
 
@@ -219,11 +231,80 @@ def _print_row(check: PairCheck) -> None:
     if check.error:
         print(f"{check.name:<24} ERROR: {check.error}")
         return
+    f1 = (check.analysis.get("overall") or {}).get("f1")
+    f1_text = f"  F1 {f1:.3f}" if isinstance(f1, (int, float)) else ""
     print(
         f"{check.name:<24} {check.exact:>4}/{check.sentences:<4} exact  "
         f"errors {check.baseline_errors:>4} -> {check.residual_errors:<4}  "
-        f"{status}  {check.seconds:.1f}s{note}"
+        f"{status}{f1_text}  {check.seconds:.1f}s{note}"
     )
+
+
+def _aggregate_checks(
+    checks: list[PairCheck],
+) -> dict[str, Any]:
+    tp = fp = fn = 0
+    fn_counts: Counter[tuple[str, str]] = Counter()
+    fp_counts: Counter[tuple[str, str, str]] = Counter()
+    type_counts: dict[str, list[int]] = {}
+    sample_failures: list[dict[str, Any]] = []
+    for check in checks:
+        analysis = check.analysis or {}
+        overall = analysis.get("overall") or {}
+        if isinstance(overall, dict):
+            tp += int(overall.get("tp", 0))
+            fp += int(overall.get("fp", 0))
+            fn += int(overall.get("fn", 0))
+        for entry in analysis.get("fn_entries", []) or []:
+            fn_counts[(str(entry["pattern"]), str(entry["slug"]))] += int(
+                entry["count"]
+            )
+        for entry in analysis.get("fp_entries", []) or []:
+            fp_counts[
+                (
+                    str(entry["pattern"]),
+                    str(entry["slug"]),
+                    str(entry["source"]),
+                )
+            ] += int(entry["count"])
+        for slug, metrics in (analysis.get("per_type") or {}).items():
+            acc = type_counts.setdefault(str(slug), [0, 0, 0])
+            acc[0] += int(metrics.get("tp", 0))
+            acc[1] += int(metrics.get("fp", 0))
+            acc[2] += int(metrics.get("fn", 0))
+        for item in (analysis.get("failures") or [])[:3]:
+            sample_failures.append({"pair": check.name, **item})
+    fn_list = [
+        {"pattern": pattern, "slug": slug, "count": count}
+        for (pattern, slug), count in sorted(
+            fn_counts.items(), key=lambda item: (-item[1], item[0])
+        )
+    ]
+    fp_list = [
+        {"pattern": pattern, "slug": slug, "source": source, "count": count}
+        for (pattern, slug, source), count in sorted(
+            fp_counts.items(), key=lambda item: (-item[1], item[0])
+        )
+    ]
+    fn_by_slug: Counter[str] = Counter()
+    fp_by_slug: Counter[str] = Counter()
+    for (_, slug), count in fn_counts.items():
+        fn_by_slug[slug] += count
+    for (_, slug, _), count in fp_counts.items():
+        fp_by_slug[slug] += count
+    per_type = {
+        slug: compute_metrics(*counts).as_dict()
+        for slug, counts in sorted(type_counts.items())
+    }
+    overall = compute_metrics(tp, fp, fn).as_dict()
+    return {
+        "overall": overall,
+        "per_type": per_type,
+        "top_false_negatives": fn_list[:15],
+        "top_false_positives": fp_list[:15],
+        "sample_failures": sample_failures[:30],
+        "quick_fixes": quick_fixes(dict(fn_by_slug), dict(fp_by_slug), overall),
+    }
 
 
 def _print_failures(check: PairCheck) -> None:
@@ -396,24 +477,37 @@ def main(argv: list[str] | None = None) -> int:
             "--modules."
         )
     if args.json_out:
+        aggregate = _aggregate_checks(checks)
         payload: dict[str, Any] = {
             "all_cleared": all_clear,
             "pairs_cleared": cleared_pairs,
             "pairs_total": len(checks),
             "sentences_exact": exact_sents,
             "sentences_total": total_sents,
+            "failed_sentences": total_sents - exact_sents,
             "residual_edits": residual,
+            "overall": aggregate["overall"],
+            "per_type": aggregate["per_type"],
+            "top_false_negatives": aggregate["top_false_negatives"],
+            "top_false_positives": aggregate["top_false_positives"],
+            "sample_failures": aggregate["sample_failures"],
+            "quick_fixes": aggregate["quick_fixes"],
             "pairs": [
                 {
                     "name": c.name,
                     "cleared": c.all_clear,
                     "sentences": c.sentences,
                     "exact": c.exact,
+                    "failed_sentences": c.sentences - c.exact,
                     "baseline_errors": c.baseline_errors,
                     "residual_errors": c.residual_errors,
                     "seconds": round(c.seconds, 3),
                     "note": c.note,
                     "error": c.error,
+                    **(c.analysis.get("overall") or {}),
+                    "top_false_negatives": (c.analysis.get("top_false_negatives") or [])[:5],
+                    "top_false_positives": (c.analysis.get("top_false_positives") or [])[:5],
+                    "quick_fixes": c.analysis.get("quick_fixes", []),
                 }
                 for c in checks
             ],
