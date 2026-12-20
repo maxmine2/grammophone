@@ -13,6 +13,7 @@ from grammophone.evaluate import (
     evaluate_m2_sentences,
 )
 from grammophone.m2 import M2Sentence, apply_edits, detokenize, read_m2
+from grammophone.m2norm import canonicalize_m2
 
 
 def _is_noop(edit: Any) -> bool:
@@ -76,8 +77,10 @@ def analyze_m2(
 ) -> dict[str, Any]:
     """Compute metrics plus failed sentences and most common edit failures."""
 
-    report = evaluate_m2_sentences(pred, gold, debug_path)
-    sources = _load_debug_sources(debug_path)
+    raw_sources = _load_debug_sources(debug_path)
+    pred, sources = canonicalize_m2(pred, raw_sources)
+    gold, _ = canonicalize_m2(gold)
+    report = evaluate_m2_sentences(pred, gold)
     pred_by_idx = {sent.idx: sent for sent in pred}
     gold_by_idx = {sent.idx: sent for sent in gold}
     fn_counts: Counter[tuple[str, str]] = Counter()

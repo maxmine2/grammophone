@@ -9,6 +9,7 @@ from pathlib import Path
 
 from grammophone.logging_utils import get_logger
 from grammophone.m2 import M2Sentence, read_m2
+from grammophone.m2norm import canonicalize_m2
 
 logger = get_logger(__name__)
 
@@ -121,6 +122,9 @@ def evaluate_m2_sentences(
     JSON and report matched predictions against the global gold set.
     """
 
+    raw_sources = _load_debug_sources(debug_path)
+    pred, sources = canonicalize_m2(pred, raw_sources)
+    gold, _ = canonicalize_m2(gold)
     pred_edits = _extract_edits(pred)
     gold_edits = _extract_edits(gold)
     pred_counter = _counter(pred_edits)
@@ -134,15 +138,17 @@ def evaluate_m2_sentences(
     for key, slug in gold_edits:
         gold_by_type[slug][key] += 1
     types = sorted(set(pred_by_type) | set(gold_by_type))
-    per_type = {
-        slug: _metrics_from_counters(
-            pred_by_type.get(slug, Counter()),
-            gold_by_type.get(slug, Counter()),
-        ).as_dict()
-        for slug in types
-    }
+    per_type: dict[str, dict[str, float | int]] = {}
+    for slug in types:
+        pred_t = pred_by_type.get(slug, Counter())
+        gold_t = gold_by_type.get(slug, Counter())
+        pred_matched = pred_t & gold_counter
+        gold_matched = gold_t & pred_counter
+        tp_t = sum((pred_matched | gold_matched).values())
+        fp_t = sum(pred_t.values()) - sum(pred_matched.values())
+        fn_t = sum(gold_t.values()) - sum(gold_matched.values())
+        per_type[slug] = compute_metrics(tp_t, fp_t, fn_t).as_dict()
 
-    sources = _load_debug_sources(debug_path)
     pred_by_source: dict[str, Counter[EditKey]] = defaultdict(Counter)
     for key, _slug in pred_edits:
         pred_by_source[sources.get(key, "unknown")][key] += 1

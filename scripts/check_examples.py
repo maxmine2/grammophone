@@ -42,6 +42,7 @@ from grammophone.config import (  # noqa: E402
 )
 from grammophone.evaluate import compute_metrics  # noqa: E402
 from grammophone.m2 import apply_edits, detokenize, read_m2  # noqa: E402
+from grammophone.m2norm import normalize_text, normalize_token  # noqa: E402
 from grammophone.pipeline import run_pipeline  # noqa: E402
 from grammophone.textproc import preprocess, read_text  # noqa: E402
 
@@ -78,7 +79,9 @@ def _tokens(text: str) -> list[str]:
 
 
 def _same_text(a: str, b: str) -> bool:
-    return " ".join(a.split()) == " ".join(b.split())
+    return " ".join(normalize_text(a).split()) == " ".join(
+        normalize_text(b).split()
+    )
 
 
 def _diff_ops(a: list[str], b: list[str]) -> list[str]:
@@ -171,9 +174,13 @@ def check_pair(
         )
         actual_text = detokenize(actual_tokens)
         exp_text = expected[i] if i < len(expected) else ""
-        expected_tokens = _tokens(exp_text)
-        base_ops = _diff_ops(sent.o_tokens, expected_tokens)
-        left_ops = _diff_ops(actual_tokens, expected_tokens)
+        actual_norm = [normalize_token(tok) for tok in actual_tokens]
+        expected_tokens = [
+            normalize_token(tok) for tok in _tokens(exp_text)
+        ]
+        base_tokens = [normalize_token(tok) for tok in sent.o_tokens]
+        base_ops = _diff_ops(base_tokens, expected_tokens)
+        left_ops = _diff_ops(actual_norm, expected_tokens)
         baseline_errors += len(base_ops)
         residual_errors += len(left_ops)
         if _same_text(actual_text, exp_text):

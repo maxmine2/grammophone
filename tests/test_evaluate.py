@@ -83,6 +83,63 @@ def test_type_ignored_for_matching() -> None:
     assert report["overall"]["f1"] == pytest.approx(1.0)
 
 
+def test_grouped_and_split_edits_are_equivalent() -> None:
+    tokens = ["Я", "ришился", "рбаоту", "."]
+    gold = [
+        M2Sentence(
+            0,
+            list(tokens),
+            [_me(1, 3, ["решился", "работу"], "gold")],
+        )
+    ]
+    pred = [
+        M2Sentence(
+            0,
+            list(tokens),
+            [
+                _me(1, 2, ["решился"], "spell"),
+                _me(2, 3, ["работу"], "spell"),
+            ],
+        )
+    ]
+    report = evaluate_m2_sentences(pred, gold)
+    assert report["overall"]["tp"] == 2
+    assert report["overall"]["fp"] == 0
+    assert report["overall"]["fn"] == 0
+    assert report["overall"]["f1"] == pytest.approx(1.0)
+    assert report["per_type"]["spell"]["fp"] == 0
+
+
+def test_yo_ye_variants_are_normalized() -> None:
+    tokens = ["включеных", "модель", "."]
+    gold = [M2Sentence(0, list(tokens), [_me(0, 1, ["включенных"], "single_double")])]
+    pred = [M2Sentence(0, list(tokens), [_me(0, 1, ["включённых"], "spell")])]
+    report = evaluate_m2_sentences(pred, gold)
+    assert report["overall"]["tp"] == 1
+    assert report["overall"]["fp"] == 0
+    assert report["overall"]["fn"] == 0
+    assert report["overall"]["f1"] == pytest.approx(1.0)
+
+
+def test_adjacent_edits_keep_partial_match() -> None:
+    tokens = ["Он", "пришол", "домой", "."]
+    gold = [M2Sentence(0, list(tokens), [_me(1, 2, ["пришёл"], "spell")])]
+    pred = [
+        M2Sentence(
+            0,
+            list(tokens),
+            [
+                _me(0, 1, ["он"], "caps.sent_start"),
+                _me(1, 2, ["пришёл"], "spell"),
+            ],
+        )
+    ]
+    report = evaluate_m2_sentences(pred, gold)
+    assert report["overall"]["tp"] == 1
+    assert report["overall"]["fp"] == 1
+    assert report["overall"]["fn"] == 0
+
+
 def test_per_source_from_debug_json(tmp_path: Path) -> None:
     gold = [_sent(0, [_me(2, 2, [","], "punct.comma")])]
     pred = [_sent(0, [_me(2, 2, [","], "punct.comma")])]
