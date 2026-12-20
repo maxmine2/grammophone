@@ -262,8 +262,9 @@ if not (REPO_SRC / "grammophone" / "analysis.py").is_file():
         [sys.executable, "-m", "pip", "install", "-q", "-e", str(REPO_DIR)],
         check=True,
     )
-if str(REPO_SRC) not in sys.path:
-    sys.path.insert(0, str(REPO_SRC))
+if str(REPO_SRC) in sys.path:
+    sys.path.remove(str(REPO_SRC))
+sys.path.insert(0, str(REPO_SRC))
 for name in list(sys.modules):
     if name == "grammophone" or name.startswith("grammophone."):
         del sys.modules[name]
@@ -293,8 +294,9 @@ from grammophone.colab_helpers import run_cli
 
 REPO_DIR = Path("/content/grammophone")
 REPO_SRC = REPO_DIR / "src"
-if str(REPO_SRC) not in sys.path:
-    sys.path.insert(0, str(REPO_SRC))
+if str(REPO_SRC) in sys.path:
+    sys.path.remove(str(REPO_SRC))
+sys.path.insert(0, str(REPO_SRC))
 for name in list(sys.modules):
     if name == "grammophone" or name.startswith("grammophone."):
         del sys.modules[name]
