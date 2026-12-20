@@ -97,7 +97,7 @@ def generate_punct_edits(
     for k, (word_idx, (raw_label, prob)) in enumerate(
         zip(word_positions, predictions)
     ):
-        label = str(raw_label)
+        label = str(raw_label).split("@", 1)[0]
         confidence = float(prob)
         gap_start = word_idx + 1
         next_word_idx = (
@@ -218,12 +218,12 @@ def run_punct_stage(
     result = PunctResult(edits_by_sentence={s.idx: [] for s in sentences})
     if not config.module_enabled("punct") or not sentences:
         return result
-    active: list[tuple[int, list[str]]] = []
+    active: list[tuple[int, list[str], list[str]]] = []
     for sent in sentences:
         w_tokens = w_by_sentence.get(sent.idx, sent.o_tokens)
         words = [tok for tok in w_tokens if is_word_token(tok)]
         if words:
-            active.append((sent.idx, words))
+            active.append((sent.idx, list(w_tokens), words))
     if not active:
         return result
     if model is _MODEL_UNSET:
@@ -231,7 +231,12 @@ def run_punct_stage(
     if model is None:
         return result
     try:
-        predictions = model.predict([words for _, words in active])
+        if hasattr(model, "predict_tokens"):
+            predictions = model.predict_tokens(
+                [w_tokens for _, w_tokens, _ in active]
+            )
+        else:
+            predictions = model.predict([words for _, _, words in active])
     except Exception as exc:  # noqa: BLE001 - fail soft
         logger.warning("punct module skipped: %s", exc)
         return result
@@ -245,8 +250,7 @@ def run_punct_stage(
     if len(predictions) != len(active):
         logger.warning("punct model returned wrong number of sentences; skipping")
         return result
-    for (sent_idx, _words), preds in zip(active, predictions):
-        w_tokens = w_by_sentence.get(sent_idx, [])
+    for (sent_idx, w_tokens, _words), preds in zip(active, predictions):
         edits, candidates = generate_punct_edits(
             sent_idx, w_tokens, preds, config
         )

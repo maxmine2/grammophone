@@ -129,9 +129,56 @@ def test_disabled_predicted_label_skipped() -> None:
     assert edits == []
 
 
-def test_punct_preprocessing_is_isolated_verify_error() -> None:
-    with pytest.raises(RuntimeError, match="not verified"):
-        _build_model_inputs(None, ["Он"], 128)
+class _FakeEncoding(dict):
+    def __init__(self, data, word_ids):
+        super().__init__(data)
+        self._word_ids = word_ids
+
+    def word_ids(self, batch_index=0):
+        return self._word_ids
+
+
+class _FakeTokenizer:
+    def __init__(self):
+        self.splits = {"пришёл": ["при", "шёл"]}
+
+    def __call__(self, batch, **kwargs):
+        tokens = batch[0]
+        ids = [0]
+        word_ids = [None]
+        next_id = 1
+        for index, token in enumerate(tokens):
+            for _piece in self.splits.get(token, [token]):
+                ids.append(next_id)
+                next_id += 1
+                word_ids.append(index)
+        ids.append(2)
+        word_ids.append(None)
+        return _FakeEncoding(
+            {"input_ids": [ids], "attention_mask": [[1] * len(ids)]},
+            word_ids,
+        )
+
+
+def test_build_model_inputs_uses_first_subtoken_positions() -> None:
+    encoded = _build_model_inputs(_FakeTokenizer(), ["Он", "пришёл"], 128)
+    assert len(encoded["input_ids"]) == 5
+    assert encoded["attention_mask"] == [1, 1, 1, 1, 1]
+    assert encoded["word_positions"] == [1, 2]
+
+
+def test_build_model_inputs_abstains_when_overlength() -> None:
+    encoded = _build_model_inputs(_FakeTokenizer(), ["Он", "пришёл"], 4)
+    assert encoded["word_positions"] == [None, None]
+
+
+def test_side_label_uses_base_mark() -> None:
+    w = ["Он", "сказал", "что"]
+    preds = [("O", 0.0), (",@before_close", 0.9), ("O", 0.0)]
+    edits, _ = punct.generate_punct_edits(0, w, preds, Config())
+    assert len(edits) == 1
+    assert edits[0].repl == [","]
+    assert (edits[0].start, edits[0].end) == (2, 2)
 
 
 class _StubPunct:

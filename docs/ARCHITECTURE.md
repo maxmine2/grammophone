@@ -92,7 +92,7 @@ finishes. With multiple inputs, `-o` is a directory and each input writes
 | `src/grammophone/align.py` | `Seg`, `OpDecision`, `Alignment`, `bmap`, W→O, validation |
 | `src/grammophone/modules/sage_model.py` | SAGE v1.1.0 lazy load/generate/download/release |
 | `src/grammophone/modules/spelling.py` | §6 opcode filters, W/segments, batched correction |
-| `src/grammophone/modules/punct_model.py` | XLM-R wrapper; `_build_model_inputs` `# VERIFY:` placeholder |
+| `src/grammophone/modules/punct_model.py` | XLM-R wrapper; first-subtoken preprocessing and full-token prediction |
 | `src/grammophone/modules/punct.py` | Punct edit generation, thresholds, labels, slugs |
 | `src/grammophone/modules/context.py` | `SentenceCtx`, pymorphy cache, Stanza loader/verify |
 | `src/grammophone/modules/rules_registry.py` | `RuleSpec`, `@register`, registry |

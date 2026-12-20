@@ -48,15 +48,15 @@ run still produces valid M2.
 
 - `weights.ensure_weights` returns the resolved directory or `None`.
 - `modules/punct.py:get_model` builds `PunctModel(weights_dir, device, batch_size=32,
-  max_subwords=128)`; failures log `punct model unavailable` and disable punct.
-- `PunctModel` loads `labels.json` (list or id→label dict), tokenizer and
-  `AutoModelForTokenClassification` with `local_files_only=True`; fp16 on CUDA, `eval()`,
-  `torch.no_grad()`/inference for prediction.
-- **Known gap:** the training-time XLM-R preprocessing snippet was not supplied.
-  `punct_model._build_model_inputs` is the single isolated function with a `# VERIFY:`
-  `RuntimeError`; until it is replaced, real punct predictions are disabled (logged by the
-  punct stage), while weights resolution/edit generation/merge are fully implemented and
-  tested with stub predictions.
+  max_subwords=384)`; failures log `punct model unavailable` and disable punct.
+- `PunctModel` loads `labels.json` (list or id→label dict, else `config.json` `id2label`),
+  tokenizer and `AutoModelForTokenClassification` with `local_files_only=True`; fp16 on
+  CUDA, `eval()`, `torch.no_grad()`/inference for prediction.
+- Preprocessing matches `training_protocol.py`: `is_split_into_words=True`, logits read at
+  the first subtoken of each token via `word_ids`, full sentence tokens (punctuation
+  included) through `predict_tokens`, and abstention (`O`) for inputs over
+  `max_subwords=384`. Side labels (`@before_close`/`@after_close`) fall back to their base
+  mark in `generate_punct_edits`; bracket gaps remain skipped as before.
 
 ## SAGE weights (separate from punct weights)
 

@@ -34,10 +34,10 @@ STATE_KEY observations are currently **unverified** in this repo (see
 - **`punct module disabled: set GRAMMOPHONE_WEIGHTS_URL or --weights-dir`**
   Punct weights are unconfigured. Set `GRAMMOPHONE_WEIGHTS_URL` (+ optional sha) or
   `--weights-dir`; the rest of the pipeline runs normally.
-- **`PunctModel preprocessing is not verified`**
-  The real punctuation model needs the training-time inference snippet in
-  `src/grammophone/modules/punct_model.py:_build_model_inputs`. Until plugged in, punct is
-  skipped with a logged warning.
+- **`PunctModel` abstains on very long sentences**
+  Inputs longer than the 384-subword limit produce `O` for the sentence, matching training
+  (overlength examples were excluded). Split extremely long sentences or leave them to
+  other stages.
 - **LLM requests all FAIL / local-only**
   No keys configured or all backends marked dead (400 after STATE_KEY retry, 401, 402, 403,
   404, or 3 consecutive network/5xx). Ambiguous spans are not applied; use `--llm-backend`

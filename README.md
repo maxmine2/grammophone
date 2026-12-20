@@ -161,8 +161,9 @@ The archive layout is `config.json`, `model.safetensors` (fp16), tokenizer files
 `labels.json`. The target weights archive is ~808 MiB (per the task brief; not verified in
 this repo). Details: [docs/WEIGHTS.md](docs/WEIGHTS.md).
 
-The XLM-RoBERTa preprocessing is isolated in `grammophone/modules/punct_model.py:_build_model_inputs`
-with a `# VERIFY:` error until the training-time inference snippet is plugged in.
+The XLM-RoBERTa preprocessing in `grammophone/modules/punct_model.py:_build_model_inputs`
+matches the training protocol: fast tokenizer with `is_split_into_words=True`, labels read
+from the first subtoken of each word token, and full punctuation context via `predict_tokens`.
 
 ### Stanza
 
