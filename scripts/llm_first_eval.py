@@ -316,7 +316,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=str(ROOT / "internal" / "llm_first"),
         help="directory for sentences cache, pred files and reports",
     )
-    parser.add_argument("--workers", type=int, default=4, help="parallel requests")
+    parser.add_argument("--workers", type=int, default=8, help="parallel requests")
     parser.add_argument("--timeout", type=float, default=60.0, help="HTTP timeout seconds")
     parser.add_argument("--max-retries", type=int, default=3)
     parser.add_argument(
