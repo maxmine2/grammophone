@@ -201,12 +201,14 @@ def test_geminate_rules_positive_and_negative(morph: MorphAnalyzer) -> None:
         ("ппрограмма", "программа"),
         ("ррусский", "русский"),
         ("ккорректор", "корректор"),
+        ("ВВ", "В"),
     ]:
         edits = affixes.double_single(_ctx([token], morph))
         assert len(edits) == 1, token
         assert edits[0].repl == [expected]
     assert affixes.double_single(_ctx(["программа"], morph)) == []
     assert affixes.double_single(_ctx(["урок"], morph)) == []
+    assert affixes.single_double(_ctx(["М"], morph)) == []
 
 
 def test_sign_rules_positive_and_negative(morph: MorphAnalyzer) -> None:

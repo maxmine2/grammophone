@@ -307,6 +307,7 @@ def test_caps_rules(morph: MorphAnalyzer) -> None:
     assert _repls(caps_rules.caps_proper_name(_ctx("москва", morph))) == [["Москва"]]
     assert caps_rules.caps_proper_name(_ctx("Москва", morph)) == []
     assert caps_rules.caps_proper_name(_ctx("земля", morph)) == []
+    assert caps_rules.caps_proper_name(_ctx("вдовль", morph)) == []
 
     assert _repls(
         caps_rules.caps_earth_moon(_ctx(["планета", "земля"], morph))
@@ -340,6 +341,12 @@ def test_caps_rules(morph: MorphAnalyzer) -> None:
     ) == [["много"], ["в"], ["он"]]
     assert _repls(
         caps_rules.upper_lower(_ctx(["дом", "Москва", "Роман"], morph))
+    ) == []
+    assert _repls(
+        caps_rules.upper_lower(_ctx(["дом", "Ивановичем"], morph))
+    ) == []
+    assert _repls(
+        caps_rules.upper_lower(_ctx(["дом", "Петербургско-Варшавской"], morph))
     ) == []
     assert caps_rules.upper_lower(_ctx(["Много", "лет"], morph)) == []
     assert caps_rules.upper_lower(_ctx(["дом", "Я"], morph)) == []
@@ -431,6 +438,11 @@ def test_technical_rules(morph: MorphAnalyzer) -> None:
             _ctx(["пол", "-", "дома"], morph)
         )
     ) == [["полдома"]]
+    assert _repls(
+        technical_rules.hyphen_dash(
+            _ctx(["по", "-", "быстрому"], morph)
+        )
+    ) == [["по-быстрому"]]
     assert _repls(technical_rules.ellipsis(_ctx("...", morph))) == [["…"]]
     assert _repls(
         technical_rules.quotes_guillemets(_ctx(["\"", "привет", "\""], morph))

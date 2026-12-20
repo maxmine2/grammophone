@@ -198,9 +198,18 @@ def _source_is_known(ctx: SentenceCtx, token: str) -> bool:
     return not is_known_only_proper(ctx, token)
 
 
-def _pos_compatible(ctx: SentenceCtx, source: str, candidate: str) -> bool:
+def _pos_compatible(
+    ctx: SentenceCtx, source: str, candidate: str, i: int | None = None
+) -> bool:
     if is_known_only_proper(ctx, source) or _is_abbr_only(ctx, source):
         return True
+    data = getattr(ctx, "stanza", None)
+    if i is not None and data is not None and i < len(data.upos):
+        upos = data.upos[i]
+        if upos in {"PRON", "ADV", "VERB"}:
+            required = _STANZA_UPOS.get(upos)
+            if required and required in _pos_set(ctx, candidate):
+                return True
     parses = ctx.morph_analyzer.parse(source.lower())
     if any(
         "Abbr" in getattr(getattr(p, "tag", None), "grammemes", set())
@@ -238,7 +247,7 @@ def _stanza_match_score(
     if data is None or i < 0 or i >= len(data.upos):
         return 0
     upos = data.upos[i]
-    if upos != "PRON":
+    if upos not in {"PRON", "ADV", "VERB"}:
         return 0
     tags: set[str] = set()
     if upos in _STANZA_UPOS:
@@ -277,7 +286,7 @@ def _tag_score(
         ]
         if src and dst:
             base = max(len(a & b) for a in src for b in dst)
-    return base + 2 * _stanza_match_score(ctx, i, candidate)
+    return base + 5 * _stanza_match_score(ctx, i, candidate)
 
 
 def _has_proper_tags(ctx: SentenceCtx, token: str) -> bool:
@@ -302,7 +311,7 @@ def _propose_token(
         families = (
             ("name_translit", lambda w: _single_char_subs(w, _NAME_PAIRS)),
         )
-    best: tuple[int, int, str, str] | None = None
+    best: tuple[int, int, float, str, str] | None = None
     for order, (slug, gen) in enumerate(families):
         if slug == "swap_adj" and len(low) < 4:
             continue
@@ -319,21 +328,25 @@ def _propose_token(
             if is_known_only_proper(ctx, candidate) and not source_name:
                 continue
             if slug not in _NO_POS_CHECK and not _pos_compatible(
-                ctx, token, candidate
+                ctx, token, candidate, i
             ):
                 continue
             if not _number_compatible(ctx, token, candidate):
                 continue
             score = _tag_score(ctx, i, token, candidate)
-            key = (score, -order, slug, candidate)
-            if best is None or (key[0], key[1]) > (best[0], best[1]) or (
-                (key[0], key[1]) == (best[0], best[1])
-                and (key[2], key[3]) < (best[2], best[3])
-            ):
+            parse_score = max(
+                (
+                    float(getattr(parse, "score", 0.0) or 0.0)
+                    for parse in ctx.morph_analyzer.parse(candidate.lower())
+                ),
+                default=0.0,
+            )
+            key = (score, -order, parse_score, slug, candidate)
+            if best is None or key > best:
                 best = key
     if best is None:
         return None
-    return best[2], best[3]
+    return best[3], best[4]
 
 
 def _verb_tags(ctx: SentenceCtx, idx: int) -> set[str]:

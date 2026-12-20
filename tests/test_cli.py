@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from grammophone.cli import main
-from grammophone.m2 import read_m2
+from grammophone.m2 import apply_edits, detokenize, read_m2
 from grammophone.textproc import preprocess, read_text
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -248,6 +248,29 @@ def test_cli_upper_lower_and_spaced_hyphen_rules(tmp_path: Path) -> None:
         (2, 5, ["пол-лимона"], "hyphen_dash"),
         (6, 7, ["много"], "upper_lower"),
     ]
+
+
+def test_cli_typo_and_geminate_rules(tmp_path: Path) -> None:
+    sample = tmp_path / "input.txt"
+    sample.write_text(
+        "Врач посоветовал боьше одыхать.\n"
+        "ВВ субботу мы пошли в класс.\n"
+        "Я ня знаю ответа.\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "out.m2"
+    code = main([str(sample), "-o", str(out), "--llm-backend", "none"])
+    assert code == 0
+    sents = read_m2(out)
+    assert detokenize(apply_edits(sents[0].tokens, sents[0].edits)) == (
+        "Врач посоветовал больше отдыхать."
+    )
+    assert detokenize(apply_edits(sents[1].tokens, sents[1].edits)) == (
+        "В субботу мы пошли в класс."
+    )
+    assert detokenize(apply_edits(sents[2].tokens, sents[2].edits)) == (
+        "Я не знаю ответа."
+    )
 
 
 class _CountingPunct:

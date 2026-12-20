@@ -172,6 +172,21 @@ def test_agree_subj_verb_positive(morph: MorphAnalyzer) -> None:
         assert edit.ambiguous is True
         assert edit.triggers == ["agree"]
 
+    stanza = _stanza(
+        ["PRON", "VERB"],
+        [
+            {"Case": "Nom", "Number": "Sing", "Gender": "Masc"},
+            {"Tense": "Past", "Number": "Sing", "Gender": "Fem"},
+        ],
+        [1, -1],
+        ["nsubj", "root"],
+    )
+    edits = agreement.agree_subj_verb(
+        _ctx(["Он", "написала"], morph, stanza)
+    )
+    assert len(edits) == 1
+    assert (edits[0].start, edits[0].end, edits[0].repl) == (0, 1, ["Она"])
+
 
 def test_agree_subj_verb_negative(morph: MorphAnalyzer) -> None:
     matching = _stanza(
