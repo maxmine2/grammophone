@@ -228,9 +228,9 @@ def hyphen_dash(ctx: SentenceCtx) -> list[Edit]:
                 )
             )
             continue
-        if left == "по" and len(right) > 3 and right[-2:] in {
-            "ому", "ему", "ски", "ьи",
-        }:
+        if left == "по" and len(right) > 3 and right.endswith(
+            ("ому", "ему", "ски", "ьи")
+        ):
             edits.append(
                 Edit(
                     start=i - 1,

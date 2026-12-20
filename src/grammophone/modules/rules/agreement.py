@@ -13,7 +13,7 @@ VERB_SLUG = "agree.subj_verb"
 
 CASE_PY = {"Nom": "nomn", "Gen": "gent", "Dat": "datv", "Acc": "accs", "Ins": "ablt", "Loc": "loct"}
 NUMBER_PY = {"Sing": "sing", "Plur": "plur"}
-GENDER_PY = {"Masc": "masc", "Femn": "femn", "Neut": "neut"}
+GENDER_PY = {"Masc": "masc", "Fem": "femn", "Femn": "femn", "Neut": "neut"}
 COLLECTIVE = {"большинство", "часть", "ряд", "множество", "меньшинство", "масса"}
 QUANTIFIERS = {"много", "мало", "несколько", "сколько", "столько", "немало"}
 PERSON_PY = {"1": "1per", "2": "2per", "3": "3per"}
@@ -160,6 +160,25 @@ def agree_subj_verb(ctx: SentenceCtx) -> list[Edit]:
                 and subj_gender != verb_gender
             ):
                 mismatch = True
+                subj_low = ctx.tokens[j].lower()
+                if (
+                    subj_low == "он"
+                    and verb_gender in {"Fem", "Femn"}
+                    and ctx.morph_analyzer.word_is_known(
+                        ctx.tokens[i].lower()
+                    )
+                ):
+                    alt = _match_case(ctx.tokens[j], "она")
+                    edits.append(
+                        Edit(
+                            start=j, end=j + 1, repl=[alt],
+                            type=VERB_SLUG,
+                            source="rules:" + VERB_SLUG, conf=0.5,
+                            frame=FRAME_W, ambiguous=True, alts=[[alt]],
+                            triggers=["agree"],
+                        )
+                    )
+                    continue
             target["number"] = number_py
             if number == "Sing":
                 gender_py = GENDER_PY.get(subj_gender or "")

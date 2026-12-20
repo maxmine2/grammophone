@@ -247,11 +247,21 @@ def yy_iy(ctx: SentenceCtx) -> list[Edit]:
     return edits
 
 
+def _abbr_only(ctx: SentenceCtx, token: str) -> bool:
+    parses = ctx.morph_analyzer.parse(token.lower())
+    return bool(parses) and all(
+        "Abbr" in getattr(getattr(p, "tag", None), "grammemes", set())
+        for p in parses
+    )
+
+
 @register("single_double", needs=("pymorphy",), kind="det", default_on=True)
 def single_double(ctx: SentenceCtx) -> list[Edit]:
     edits: list[Edit] = []
     for i, token in iter_words(ctx):
-        if is_known(ctx, token):
+        if len(token) < 2:
+            continue
+        if is_known(ctx, token) and not _abbr_only(ctx, token):
             continue
         for pos, char in enumerate(token):
             if char.lower() not in _GEMINATE_CONSONANTS:
@@ -261,7 +271,10 @@ def single_double(ctx: SentenceCtx) -> list[Edit]:
                 continue
             if is_proper_only(ctx, candidate) and not has_grammeme(ctx, token, "Name"):
                 continue
-            edit = variant_edit(ctx, i, token, candidate, "single_double")
+            edit = variant_edit(
+                ctx, i, token, candidate, "single_double",
+                require_unknown=not _abbr_only(ctx, token),
+            )
             if edit is not None:
                 edits.append(edit)
                 break
@@ -272,7 +285,7 @@ def single_double(ctx: SentenceCtx) -> list[Edit]:
 def double_single(ctx: SentenceCtx) -> list[Edit]:
     edits: list[Edit] = []
     for i, token in iter_words(ctx):
-        if is_known(ctx, token):
+        if is_known(ctx, token) and not _abbr_only(ctx, token):
             continue
         for pos in range(len(token) - 1):
             if token[pos].lower() != token[pos + 1].lower():
@@ -284,7 +297,10 @@ def double_single(ctx: SentenceCtx) -> list[Edit]:
                 continue
             if is_proper_only(ctx, candidate) and not has_grammeme(ctx, token, "Name"):
                 continue
-            edit = variant_edit(ctx, i, token, candidate, "double_single")
+            edit = variant_edit(
+                ctx, i, token, candidate, "double_single",
+                require_unknown=not _abbr_only(ctx, token),
+            )
             if edit is not None:
                 edits.append(edit)
                 break

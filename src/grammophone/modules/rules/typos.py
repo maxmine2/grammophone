@@ -136,6 +136,25 @@ def _keyboard_candidates(low: str) -> set[str]:
     return out
 
 
+_STANZA_UPOS = {
+    "NOUN": "NOUN", "PROPN": "NOUN", "VERB": "VERB", "AUX": "VERB",
+    "ADJ": "ADJF", "ADV": "ADVB", "PRON": "NPRO", "NUM": "NUMR",
+    "ADP": "PREP", "CCONJ": "CONJ", "SCONJ": "CONJ", "PART": "PRCL",
+    "INTJ": "INTJ", "DET": "ADJF",
+}
+_STANZA_FEATS = {
+    "Case": {
+        "Nom": "nomn", "Gen": "gent", "Dat": "datv", "Acc": "accs",
+        "Ins": "ablt", "Loc": "loct",
+    },
+    "Number": {"Sing": "sing", "Plur": "plur"},
+    "Gender": {"Masc": "masc", "Femn": "femn", "Neut": "neut"},
+    "Tense": {"Past": "past", "Pres": "pres", "Futr": "futr"},
+    "Person": {"1": "1per", "2": "2per", "3": "3per"},
+    "Degree": {"Cmp": "COMP", "Sup": "Supr"},
+}
+
+
 _POS_VALUES = {
     "PRTS", "INFN", "COMP", "ADJF", "GRND", "PRED", "ADVB", "NUMR",
     "CONJ", "PRTF", "PREP", "NOUN", "VERB", "PRCL", "ADJS", "INTJ", "NPRO",
@@ -165,8 +184,22 @@ def _number_compatible(ctx: SentenceCtx, source: str, candidate: str) -> bool:
     return bool(src_nums & dst_nums)
 
 
+def _is_abbr_only(ctx: SentenceCtx, token: str) -> bool:
+    parses = ctx.morph_analyzer.parse(token.lower())
+    return bool(parses) and all(
+        "Abbr" in getattr(getattr(p, "tag", None), "grammemes", set())
+        for p in parses
+    )
+
+
+def _source_is_known(ctx: SentenceCtx, token: str) -> bool:
+    if not is_known(ctx, token):
+        return False
+    return not is_known_only_proper(ctx, token)
+
+
 def _pos_compatible(ctx: SentenceCtx, source: str, candidate: str) -> bool:
-    if is_known_only_proper(ctx, source):
+    if is_known_only_proper(ctx, source) or _is_abbr_only(ctx, source):
         return True
     parses = ctx.morph_analyzer.parse(source.lower())
     if any(
@@ -198,20 +231,53 @@ _FAMILIES: tuple[tuple[str, Callable[[str], set[str]]], ...] = (
 )
 
 
-def _tag_score(ctx: SentenceCtx, source: str, candidate: str) -> int:
+def _stanza_match_score(
+    ctx: SentenceCtx, i: int, candidate: str
+) -> int:
+    data = getattr(ctx, "stanza", None)
+    if data is None or i < 0 or i >= len(data.upos):
+        return 0
+    upos = data.upos[i]
+    if upos != "PRON":
+        return 0
+    tags: set[str] = set()
+    if upos in _STANZA_UPOS:
+        tags.add(_STANZA_UPOS[upos])
+    feats = data.feats[i] if i < len(data.feats) else {}
+    for key, mapping in _STANZA_FEATS.items():
+        value = feats.get(key)
+        if value in mapping:
+            tags.add(mapping[value])
+    if not tags:
+        return 0
+    required = _STANZA_UPOS.get(upos)
+    best = 0
+    for parse in ctx.morph_analyzer.parse(candidate.lower()):
+        bag = set(getattr(getattr(parse, "tag", None), "grammemes", set()))
+        if required and required not in bag:
+            continue
+        best = max(best, len(bag & tags))
+    return best
+
+
+def _tag_score(
+    ctx: SentenceCtx, i: int, source: str, candidate: str
+) -> int:
     if is_known_only_proper(ctx, source):
         return 0
-    src = [
-        set(getattr(getattr(p, "tag", None), "grammemes", set()))
-        for p in ctx.morph_analyzer.parse(source.lower())
-    ]
-    dst = [
-        set(getattr(getattr(p, "tag", None), "grammemes", set()))
-        for p in ctx.morph_analyzer.parse(candidate.lower())
-    ]
-    if not src or not dst:
-        return 0
-    return max(len(a & b) for a in src for b in dst)
+    base = 0
+    if not _is_abbr_only(ctx, source):
+        src = [
+            set(getattr(getattr(p, "tag", None), "grammemes", set()))
+            for p in ctx.morph_analyzer.parse(source.lower())
+        ]
+        dst = [
+            set(getattr(getattr(p, "tag", None), "grammemes", set()))
+            for p in ctx.morph_analyzer.parse(candidate.lower())
+        ]
+        if src and dst:
+            base = max(len(a & b) for a in src for b in dst)
+    return base + 2 * _stanza_match_score(ctx, i, candidate)
 
 
 def _has_proper_tags(ctx: SentenceCtx, token: str) -> bool:
@@ -223,12 +289,12 @@ def _has_proper_tags(ctx: SentenceCtx, token: str) -> bool:
 
 
 def _propose_token(
-    ctx: SentenceCtx, token: str, families
+    ctx: SentenceCtx, i: int, token: str, families
 ) -> tuple[str, str] | None:
     low = token.lower()
-    if len(low) < 2:
+    if len(low) < 2 or any(ch.isdigit() for ch in token) or "-" in token:
         return None
-    if is_known(ctx, token) and not is_known_only_proper(ctx, token):
+    if _source_is_known(ctx, token):
         return None
     if token.isupper():
         return None
@@ -247,10 +313,10 @@ def _propose_token(
                 continue
             if not is_known_candidate(ctx, candidate):
                 continue
-            source_name = has_grammeme(ctx, token, "Name") and not (
-                is_known_only_proper(ctx, token)
-            )
-            if is_proper_only(ctx, candidate) and not source_name:
+            source_name = has_grammeme(
+                ctx, token, "Name", "Geox", "Surn", "Orgn", "Trad", "Patr"
+            ) and not is_known_only_proper(ctx, token)
+            if is_known_only_proper(ctx, candidate) and not source_name:
                 continue
             if slug not in _NO_POS_CHECK and not _pos_compatible(
                 ctx, token, candidate
@@ -258,13 +324,81 @@ def _propose_token(
                 continue
             if not _number_compatible(ctx, token, candidate):
                 continue
-            score = _tag_score(ctx, token, candidate)
+            score = _tag_score(ctx, i, token, candidate)
             key = (score, -order, slug, candidate)
-            if best is None or key > best:
+            if best is None or (key[0], key[1]) > (best[0], best[1]) or (
+                (key[0], key[1]) == (best[0], best[1])
+                and (key[2], key[3]) < (best[2], best[3])
+            ):
                 best = key
     if best is None:
         return None
     return best[2], best[3]
+
+
+def _verb_tags(ctx: SentenceCtx, idx: int) -> set[str]:
+    if idx < 0 or idx >= len(ctx.tokens):
+        return set()
+    tags: set[str] = set()
+    for parse in ctx.morph_analyzer.parse(ctx.tokens[idx].lower()):
+        bag = set(getattr(getattr(parse, "tag", None), "grammemes", set()))
+        if bag & {"VERB", "past"}:
+            tags |= bag
+    return tags
+
+
+def _is_subject_pronoun_candidate(
+    ctx: SentenceCtx, candidate: str, verb_tags: set[str]
+) -> bool:
+    if is_proper_only(ctx, candidate):
+        return False
+    for parse in ctx.morph_analyzer.parse(candidate.lower()):
+        bag = set(getattr(getattr(parse, "tag", None), "grammemes", set()))
+        if "NPRO" not in bag or "nomn" not in bag:
+            continue
+        v_num = {g for g in verb_tags if g in {"sing", "plur"}}
+        c_num = {g for g in bag if g in {"sing", "plur"}}
+        if v_num and c_num and not (v_num & c_num):
+            continue
+        v_gen = {g for g in verb_tags if g in {"masc", "femn", "neut"}}
+        c_gen = {g for g in bag if g in {"masc", "femn", "neut"}}
+        if v_gen and c_gen and not (v_gen & c_gen):
+            continue
+        return True
+    return False
+
+
+def _truncated_proposal(
+    ctx: SentenceCtx, i: int, token: str
+) -> tuple[str, str] | None:
+    low = token.lower()
+    if i != 0 or len(low) != 1 or not low.isalpha():
+        return None
+    verb_idx: int | None = None
+    data = getattr(ctx, "stanza", None)
+    if data is not None and i < len(data.deprel):
+        if data.deprel[i] == "nsubj":
+            head = data.head[i]
+            if 0 <= head < len(ctx.tokens):
+                verb_idx = head
+    if verb_idx is None and i + 1 < len(ctx.tokens):
+        verb_idx = i + 1
+    if verb_idx is None or verb_idx == i:
+        return None
+    verb_tags = _verb_tags(ctx, verb_idx)
+    if not verb_tags:
+        return None
+    for slug, chars in (
+        ("drop_vowel", _VOWELS),
+        ("drop_consonant", _INSERT_CONSONANTS),
+    ):
+        for candidate in _insert_candidates(low, chars):
+            if candidate == low or not is_known_candidate(ctx, candidate):
+                continue
+            if not _is_subject_pronoun_candidate(ctx, candidate, verb_tags):
+                continue
+            return slug, candidate
+    return None
 
 
 def _all_proposals(ctx: SentenceCtx) -> list[tuple[int, str, str, str]]:
@@ -273,13 +407,19 @@ def _all_proposals(ctx: SentenceCtx) -> list[tuple[int, str, str, str]]:
         return cached
     proposals: list[tuple[int, str, str, str]] = []
     for i, token in iter_words(ctx):
+        if len(token) == 1:
+            proposed = _truncated_proposal(ctx, i, token)
+            if proposed is not None:
+                slug, candidate = proposed
+                proposals.append((i, token, slug, candidate))
+                continue
         if token[:1].isupper():
             families = _FAMILIES + (
                 ("name_translit", lambda low: _single_char_subs(low, _NAME_PAIRS)),
             )
         else:
             families = _FAMILIES
-        proposed = _propose_token(ctx, token, families)
+        proposed = _propose_token(ctx, i, token, families)
         if proposed is not None:
             slug, candidate = proposed
             proposals.append((i, token, slug, candidate))
@@ -299,7 +439,11 @@ def _rule_edits(ctx: SentenceCtx, slug: str) -> list[Edit]:
             candidate,
             slug,
             conf=_CONF.get(slug, 0.7),
-            require_unknown=not is_known_only_proper(ctx, token),
+            require_unknown=not (
+                is_known_only_proper(ctx, token)
+                or len(token) == 1
+                or _is_abbr_only(ctx, token)
+            ),
         )
         if edit is not None:
             edits.append(edit)

@@ -12,7 +12,7 @@ from grammophone.modules.rules_registry import register
 from grammophone.textproc import is_word_token
 from grammophone.types import FRAME_W, Edit
 
-_PROPER_TAGS = {"Name", "Surn", "Geox", "Orgn", "Trad"}
+_PROPER_TAGS = {"Name", "Surn", "Geox", "Orgn", "Trad", "Patr"}
 _ASTRONOMY_TRIGGERS = {
     "планета", "спутник", "орбита", "космос", "вселенная", "солнечный",
     "система", "астроном", "галактика",
@@ -93,7 +93,7 @@ def caps_proper_name(ctx: SentenceCtx) -> list[Edit]:
             continue
         if len(token) < 3 or not token[:1].islower():
             continue
-        if token.isupper():
+        if token.isupper() or not is_known(ctx, token):
             continue
         parses = ctx.morph_analyzer.parse(token.lower())
         if not _proper_only(parses):
@@ -242,9 +242,31 @@ def caps_lower_common(ctx: SentenceCtx) -> list[Edit]:
     return edits
 
 
+def _capitalized_proper_like(ctx: SentenceCtx, i: int) -> bool:
+    token = ctx.tokens[i]
+    if len(token) > 1 and token[:1].isupper():
+        parses = ctx.morph_analyzer.parse(token.lower())
+        if any(
+            set(getattr(p.tag, "grammemes", set())) & _PROPER_TAGS
+            for p in parses
+        ):
+            return True
+    data = ctx.stanza
+    if data is not None and i < len(data.upos):
+        if data.upos[i] == "PROPN":
+            return True
+        for step in (-1, 1):
+            j = i + step
+            if 0 <= j < len(ctx.tokens) and j < len(data.upos):
+                if data.upos[j] == "PROPN":
+                    return True
+    return False
+
+
 @register("upper_lower", needs=("pymorphy",), kind="det", default_on=True)
 def upper_lower(ctx: SentenceCtx) -> list[Edit]:
     edits: list[Edit] = []
+    boundary = {".", "!", "?", "…", ":", ";", "—", "–", "-", "«", "»", '"', "(", ")"}
     for i, token in enumerate(ctx.tokens):
         if i == 0 or i in ctx.protected or not is_word_token(token):
             continue
@@ -252,6 +274,10 @@ def upper_lower(ctx: SentenceCtx) -> list[Edit]:
             continue
         low = token.lower()
         if low in _UPPER_LOWER_KEEP or low in _POLITE_FORMS:
+            continue
+        if "-" in token:
+            continue
+        if i > 0 and ctx.tokens[i - 1] in boundary:
             continue
         if len(token) == 1:
             if token not in _SINGLE_LETTER_LOWER:
@@ -266,6 +292,15 @@ def upper_lower(ctx: SentenceCtx) -> list[Edit]:
             continue
         if not any(bag & _UPPER_LOWER_POS for bag in bags):
             continue
+        if len(token) > 1:
+            if _capitalized_proper_like(ctx, i):
+                continue
+            if i > 0 and _capitalized_proper_like(ctx, i - 1):
+                continue
+            if i + 1 < len(ctx.tokens) and _capitalized_proper_like(
+                ctx, i + 1
+            ):
+                continue
         edits.append(
             Edit(
                 start=i,

@@ -235,7 +235,7 @@ def soft_sign_inside(ctx: SentenceCtx) -> list[Edit]:
         if low[-1] in "бвгджзклмнпрстфхцчшщ":
             candidates.append(low + "ь")
         edit = first_variant_edit(
-            ctx, i, token, candidates, "soft_sign_inside", conf=0.7
+            ctx, i, token, candidates, "soft_sign_inside", conf=0.65
         )
         if edit is not None:
             edits.append(edit)
