@@ -201,8 +201,12 @@ def test_haiku_chat_disables_reasoning(monkeypatch) -> None:
 
     def fake_post(url, headers=None, json=None, timeout=None):
         calls.append(json)
-        if "reasoning" in json:
-            return _Resp(400, None, "Unknown field: reasoning")
+        if "reasoning" in json or "thinking" in json:
+            return _Resp(
+                400,
+                None,
+                'Thinking.type: "between_tools" is not supported on the provider',
+            )
         content = '{"q0": {"choice": "alt0", "confidence": 0.7}}'
         return _Resp(200, {"choices": [{"message": {"content": content}}]})
 
@@ -210,8 +214,20 @@ def test_haiku_chat_disables_reasoning(monkeypatch) -> None:
     backend = build_manager("chat").backends[0]
     result = backend.ask("sentence", QUESTIONS)
     assert result.ok
-    assert calls[0]["reasoning"] == {"effort": "none"}
-    assert "reasoning" not in calls[1]
+    assert calls[0]["reasoning"] == {"enabled": False}
+    assert "reasoning" not in calls[1] and "thinking" not in calls[1]
+    assert result.answers["q0"][0] == "alt0"
+
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    monkeypatch.setenv("ROUTERAI_API_KEY", "ra-key")
+    calls.clear()
+    router_chat = build_manager("chat").backends[0]
+    assert router_chat.thinking == {"type": "disabled"}
+    result = router_chat.ask("sentence", QUESTIONS)
+    assert result.ok
+    assert calls[0]["thinking"] == {"type": "disabled"}
+    assert "reasoning" not in calls[0]
+    assert "thinking" not in calls[1]
     assert result.answers["q0"][0] == "alt0"
 
 

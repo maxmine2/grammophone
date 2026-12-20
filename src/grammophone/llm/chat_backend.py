@@ -14,7 +14,7 @@ from grammophone.logging_utils import get_logger
 
 logger = get_logger(__name__)
 
-REASONING_OFF = {"effort": "none"}
+REASONING_OFF = {"enabled": False}
 
 
 def parse_json_loose(text: str) -> Any:
@@ -73,6 +73,7 @@ class ChatBackend:
         timeout: float = 30.0,
         name: str = "chat",
         reasoning: dict[str, Any] | None = None,
+        thinking: dict[str, Any] | None = None,
     ) -> None:
         self.name = name
         self.base_url = base_url.rstrip("/")
@@ -81,6 +82,7 @@ class ChatBackend:
         self.path = path if path.startswith("/") else "/" + path
         self.timeout = timeout
         self.reasoning = dict(reasoning) if reasoning else None
+        self.thinking = dict(thinking) if thinking else None
         self._logged_parse_failure = False
 
     def _url(self) -> str:
@@ -119,6 +121,8 @@ class ChatBackend:
         }
         if self.reasoning is not None:
             body["reasoning"] = dict(self.reasoning)
+        if self.thinking is not None:
+            body["thinking"] = dict(self.thinking)
         try:
             response = self._post(body)
             status = getattr(response, "status_code", None)
@@ -130,9 +134,19 @@ class ChatBackend:
                 if "response_format" in lower and "response_format" in retry_body:
                     retry_body.pop("response_format")
                     changed = True
-                if "reasoning" in lower and "reasoning" in retry_body:
-                    retry_body.pop("reasoning")
-                    changed = True
+                if any(
+                    token in lower
+                    for token in (
+                        "reasoning",
+                        "thinking",
+                        "between_tools",
+                        "unknown field",
+                    )
+                ):
+                    for key in ("reasoning", "thinking"):
+                        if key in retry_body:
+                            retry_body.pop(key)
+                            changed = True
                 if changed:
                     response = self._post(retry_body)
                     status = getattr(response, "status_code", None)

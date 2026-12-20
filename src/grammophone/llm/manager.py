@@ -93,12 +93,21 @@ def build_backends(llm_backend: str = "auto") -> list[Any]:
             or default_chat_key
             or os.environ.get("OPENAI_API_KEY", "").strip()
         )
+        is_haiku = "haiku" in chat_model.lower()
+        reasoning = None
+        thinking = None
+        if is_haiku:
+            if "routerai" in base_url.lower():
+                thinking = {"type": "disabled"}
+            else:
+                reasoning = REASONING_OFF
         backends.append(
             ChatBackend(
                 base_url=base_url,
                 api_key=api_key,
                 model=chat_model,
-                reasoning=REASONING_OFF if "haiku" in chat_model.lower() else None,
+                reasoning=reasoning,
+                thinking=thinking,
             )
         )
     if mode == "auto":

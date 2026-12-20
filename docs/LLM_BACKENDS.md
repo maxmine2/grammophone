@@ -52,9 +52,13 @@ raw JSON is logged once (truncated to 800 chars) and the question is treated as 
 
 - System prompt: careful Russian grammar judge, return only valid JSON.
 - User prompt: sentence(s) + questions + criteria; temperature 0.
-- For Claude Haiku models, `reasoning={"effort": "none"}` turns off reasoning.
+- For Claude Haiku models, reasoning is disabled: RouterAI gets
+  `thinking={"type": "disabled"}` (its unified `reasoning.effort="none"` maps to
+  unsupported `thinking.type="between_tools"`), other gateways get
+  `reasoning={"enabled": false}`.
 - Requests `response_format={"type":"json_object"}`; on HTTP 400 mentioning
-  `response_format` or `reasoning`, retries once without that field.
+  `response_format`, `reasoning`, `thinking` or `between_tools`, retries once
+  without those fields.
 - Parses `choices[0].message.content` with `parse_json_loose` (fenced ```json blocks, prose
   around a JSON object/array, or plain JSON).
 
