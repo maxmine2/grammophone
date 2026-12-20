@@ -30,6 +30,7 @@ run `python scripts/gen_docs.py --write`.
 | `caps.position` | Official title phrases are capitalized (`президент рф` → `Президент РФ`). | det | — | on | `президент рф` → `Президент РФ` (test_caps_rules) | Fixed phrase list; ordinary `президент` stays lowercase. |
 | `caps.vy` | Polite `вы`/`ваш` forms are capitalized in a letter marked by `уважаемый`. | det | — | on | `уважаемый иван, вы пришли` → `… Вы пришли` (test_caps_rules) | Only triggered by a polite marker token in the sentence. |
 | `caps.lower_common` | Mid-sentence capitalized months, weekdays, languages, nationalities and demonyms are lowercased. | det | pymorphy | on | `он Русский` → `он русский` (test_caps_rules) | Uses pymorphy lemmas and common-parse guard; sentence start and all-caps are skipped. |
+| `upper_lower` | Mid-sentence capitalized common word is lowercased when all parses are common. | det | pymorphy | on | `дом Много В Он` → `дом много в он` (test_caps_rules) | Skips proper-name parses, all-caps abbreviations, polite `Вы` and religious names. |
 | `caps.religion` | `библия`/`коран`/`талмуд` capitalized; `бог`/`господь` is an ambiguous LLM-gated span. | det | — | on | `библия` → `Библия` (test_caps_rules) | Religious names are context-sensitive; `бог` is never changed deterministically. |
 | `caps.abbr` | Fixed acronym case table: `мгу`→`МГУ`, `сми`→`СМИ`, `вуз` lowercase. | det | — | on | `мгу` → `МГУ` (test_caps_rules) | Fixed list; inflected acronym forms are not covered. |
 | `caps.after_colon_quote` | Lowercase first word inside a quotation after `:` is capitalized. | det | — | on | `он сказал: «привет»` → `… «Привет»` (test_caps_rules) | Token-level quote/colon adjacency only. |
@@ -109,7 +110,7 @@ run `python scripts/gen_docs.py --write`.
 | `adv_suffix` | Final `-а/-о/-и` of an adverb toggled to a known adverb. | det | pymorphy | on | `слево` → `слева`; `справо` → `справа` (test_suffix_rules) | Dictionary-validated; requires ADVB parse. |
 | `keyboard_layout` | Latin homoglyphs mixed into Cyrillic words mapped to Cyrillic, including tokenizer-split runs. | det | pymorphy | on | `пpивет` → `привет` (test_technical_rules) | Only `a c e o p x y k m t h b` lookalikes; pure-Latin tokens stay protected. |
 | `foreign_symbol` | Greek homoglyph letters inside a Russian word mapped to Cyrillic when the result is known. | det | pymorphy | on | `αрбуз` → `арбуз` (test_technical_rules) | Dictionary-validated; Greek-only words stay unchanged. |
-| `hyphen_dash` | Spaced hyphen joined (`из - за`), merged into particle/hyphenated word, or turned into a dash. | det | — | on | `из - за` → `из-за`; `слово - слово` → `слово — слово` (test_technical_rules) | Token-level only; spacing inside ordinary text is normalized by tokenization. |
+| `hyphen_dash` | Spaced hyphen joined (`из - за`, `кое - какие`, `пол - лимона`), merged into particle/hyphenated word, or turned into a dash. | det | — | on | `из - за` → `из-за`; `слово - слово` → `слово — слово` (test_technical_rules) | Token-level only; spacing inside ordinary text is normalized by tokenization. |
 | `ellipsis` | Two or more dots replaced by the single ellipsis character `…`. | det | — | on | `...` → `…` (test_technical_rules) | Token-level check only. |
 | `quotes_guillemets` | Straight double quotes paired into `«`/`»`. | det | — | on | `"привет"` → `«привет»` (test_technical_rules) | Alternates per sentence; unmatched quotes still produce edits. |
 | `fused_split_fixed` | Fixed fused function words split: `какбудто`, `потомучто`, `таккак`, `такимобразом`. | det | pymorphy | on | `какбудто` → `как будто` (test_technical_rules) | Fixed table only; both parts must be known. |
@@ -130,7 +131,7 @@ run `python scripts/gen_docs.py --write`.
 ## Coverage of `error_generator.py` slugs
 
 The M0 audit listed 41 `error_generator.py` corruption slugs.
-The rule registry currently registers 121 rules (the table above).
+The rule registry currently registers 122 rules (the table above).
 Slugs without a dedicated rule are covered by SAGE (`spell`), rejected as
 normalization noise, or intentionally skipped.
 
@@ -173,7 +174,7 @@ normalization noise, or intentionally skipped.
 | `translit_phonetic` | rule: `translit_phonetic` | Dictionary-validated loanword spelling. |
 | `translit_swap` | rule: `swap_adj` | Adjacent long-word transposition handled by swap_adj. |
 | `unstressed_dict` | rule: `unstressed_dict` | Dictionary-validated unstressed vowel confusion. |
-| `upper_lower` | skipped | Mid-sentence case-only edits are rejected as noise. |
+| `upper_lower` | rule: `upper_lower` | Dictionary-validated mid-sentence lowercasing of common words. |
 | `yt_it` | rule: `yt_it` | Dictionary-validated -ыт → -ит after hushing. |
 | `yy_iy` | rule: `yy_iy` | Dictionary-validated adjective ending. |
 | `z_s_prefix` | rule: `z_s_prefix` | Prefix з/с voicing rule. |

@@ -91,7 +91,7 @@ def caps_proper_name(ctx: SentenceCtx) -> list[Edit]:
     for i, token in enumerate(ctx.tokens):
         if i in ctx.protected or not is_word_token(token):
             continue
-        if len(token) < 2 or not token[:1].islower():
+        if len(token) < 3 or not token[:1].islower():
             continue
         if token.isupper():
             continue
