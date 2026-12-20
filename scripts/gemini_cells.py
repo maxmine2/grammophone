@@ -239,7 +239,8 @@ from pathlib import Path
 from IPython.display import Markdown, display
 
 REPO_DIR = Path("/content/grammophone")
-if not (REPO_DIR / "src" / "grammophone" / "analysis.py").is_file():
+REPO_SRC = REPO_DIR / "src"
+if not (REPO_SRC / "grammophone" / "analysis.py").is_file():
     if not (REPO_DIR / ".git").is_dir():
         subprocess.run(
             [
@@ -261,10 +262,14 @@ if not (REPO_DIR / "src" / "grammophone" / "analysis.py").is_file():
         [sys.executable, "-m", "pip", "install", "-q", "-e", str(REPO_DIR)],
         check=True,
     )
-if str(REPO_DIR / "src") not in sys.path:
-    sys.path.insert(0, str(REPO_DIR / "src"))
+if str(REPO_SRC) not in sys.path:
+    sys.path.insert(0, str(REPO_SRC))
+for name in list(sys.modules):
+    if name == "grammophone" or name.startswith("grammophone."):
+        del sys.modules[name]
 importlib.invalidate_caches()
 import grammophone.analysis as analysis
+print("analysis module:", analysis.__file__)
 
 gold_candidates = [
     Path("/content/gold.m2"),
@@ -279,15 +284,21 @@ else:
     ),
     (
         "code",
-        """import json
+        """import importlib
+import json
 import sys
 from pathlib import Path
 from IPython.display import Markdown, display
 from grammophone.colab_helpers import run_cli
 
 REPO_DIR = Path("/content/grammophone")
-if str(REPO_DIR / "src") not in sys.path:
-    sys.path.insert(0, str(REPO_DIR / "src"))
+REPO_SRC = REPO_DIR / "src"
+if str(REPO_SRC) not in sys.path:
+    sys.path.insert(0, str(REPO_SRC))
+for name in list(sys.modules):
+    if name == "grammophone" or name.startswith("grammophone."):
+        del sys.modules[name]
+importlib.invalidate_caches()
 import grammophone.analysis as analysis
 
 RUN_ALL_DATA_CHECK = True
