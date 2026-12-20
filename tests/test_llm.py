@@ -155,6 +155,9 @@ def test_decisions_404_failover_to_chat(monkeypatch) -> None:
 
 def test_chat_default_model_is_haiku(monkeypatch) -> None:
     for key in (
+        "OPENROUTER_API_KEY",
+        "ROUTERAI_API_KEY",
+        "GRAMMOPHONE_ROUTERAI_BASE_URL",
         "GRAMMOPHONE_CHAT_MODEL",
         "GRAMMOPHONE_CHAT_BASE_URL",
         "GRAMMOPHONE_CHAT_API_KEY",
@@ -167,6 +170,19 @@ def test_chat_default_model_is_haiku(monkeypatch) -> None:
     backends = build_manager("chat").backends
     assert len(backends) == 1
     assert backends[0].model == "anthropic/claude-haiku-5.5"
+    monkeypatch.delenv("GRAMMOPHONE_CHAT_BASE_URL")
+    monkeypatch.delenv("GRAMMOPHONE_CHAT_API_KEY")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or-key")
+    chat = next(b for b in build_manager("auto").backends if b.name == "chat")
+    assert chat.model == "anthropic/claude-haiku-5.5"
+    assert chat.base_url == "https://openrouter.ai/api/v1"
+    assert chat.api_key == "or-key"
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    monkeypatch.setenv("ROUTERAI_API_KEY", "ra-key")
+    chat = next(b for b in build_manager("auto").backends if b.name == "chat")
+    assert chat.model == "anthropic/claude-haiku-5.5"
+    assert chat.base_url == "https://routerai.ru/api/v1"
+    assert chat.api_key == "ra-key"
 
 
 def test_chat_response_format_retry_and_fenced_garbage(monkeypatch) -> None:
@@ -217,7 +233,7 @@ def test_both_backends_dead_goes_local_only(monkeypatch) -> None:
     result = manager.ask("sentence", QUESTIONS)
     assert result.ok is False
     assert result.status == "local-only"
-    assert manager.dead == {"openrouter", "routerai"}
+    assert manager.dead == {"openrouter", "routerai", "chat"}
     calls_before = len(calls)
     result2 = manager.ask("sentence2", QUESTIONS)
     assert result2.status == "local-only"

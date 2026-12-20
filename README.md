@@ -116,7 +116,7 @@ Main options:
 | `ROUTERAI_API_KEY` | Enables RouterAI decisions backend (fallback) |
 | `GRAMMOPHONE_ROUTERAI_BASE_URL` | RouterAI base URL (default `https://routerai.ru/api/v1`) |
 | `GRAMMOPHONE_ROUTERAI_DECISIONS_MODEL` | RouterAI decisions model slug (verify in catalog) |
-| `GRAMMOPHONE_CHAT_MODEL` | Chat model (default `anthropic/claude-haiku-5.5`); set it, or set chat base URL + key, to enable |
+| `GRAMMOPHONE_CHAT_MODEL` | Chat model (default `anthropic/claude-haiku-5.5`); reuses decisions key/base URL by default |
 | `GRAMMOPHONE_CHAT_BASE_URL` | Chat base URL (default `https://api.openai.com/v1`) |
 | `GRAMMOPHONE_CHAT_API_KEY` / `OPENAI_API_KEY` | Chat backend key |
 | `GRAMMOPHONE_PRICE_IN_<NAME>` / `GRAMMOPHONE_PRICE_OUT_<NAME>` | USD per 1M tokens override (e.g. `OPENROUTER`) |

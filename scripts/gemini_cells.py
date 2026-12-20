@@ -14,7 +14,8 @@ Then run all cells top to bottom; there is nothing to edit.
   sample text is used automatically.
 - Add keys in Colab Secrets (key icon on the left):
   - `OPENROUTER_API_KEY` or `ROUTERAI_API_KEY` for `google/gemini-decision-2`
-    (the default `auto` backend).
+    (the default `auto` backend). The chat fallback uses
+    `anthropic/claude-haiku-5.5` with the same key and base URL automatically.
   - `KAGGLE_API_TOKEN` for the default Kaggle weights model
     `maxbdk/grammophone_punct/pytorch/default`.
   - Optional: `GRAMMOPHONE_WEIGHTS_TOKEN`, `GRAMMOPHONE_WEIGHTS_URL`,

@@ -40,22 +40,23 @@ def build_backends(llm_backend: str = "auto") -> list[Any]:
     if mode == "none":
         return []
     backends: list[Any] = []
+    openrouter_base = "https://openrouter.ai/api/v1"
     openrouter_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if openrouter_key:
         backends.append(
             DecisionsBackend(
                 name="openrouter",
-                base_url="https://openrouter.ai/api/v1",
+                base_url=openrouter_base,
                 api_key=openrouter_key,
                 model="google/gemini-decision-2",
             )
         )
     routerai_key = os.environ.get("ROUTERAI_API_KEY", "").strip()
+    routerai_base = (
+        os.environ.get("GRAMMOPHONE_ROUTERAI_BASE_URL")
+        or "https://routerai.ru/api/v1"
+    )
     if routerai_key:
-        base_url = (
-            os.environ.get("GRAMMOPHONE_ROUTERAI_BASE_URL")
-            or "https://routerai.ru/api/v1"
-        )
         # VERIFY: confirm the exact RouterAI decisions model slug in catalog.
         model = (
             os.environ.get("GRAMMOPHONE_ROUTERAI_DECISIONS_MODEL")
@@ -64,23 +65,36 @@ def build_backends(llm_backend: str = "auto") -> list[Any]:
         backends.append(
             DecisionsBackend(
                 name="routerai",
-                base_url=base_url,
+                base_url=routerai_base,
                 api_key=routerai_key,
                 model=model,
             )
         )
     chat_model_env = os.environ.get("GRAMMOPHONE_CHAT_MODEL", "").strip()
     chat_base_env = os.environ.get("GRAMMOPHONE_CHAT_BASE_URL", "").strip()
-    chat_api_key = (
-        os.environ.get("GRAMMOPHONE_CHAT_API_KEY")
-        or os.environ.get("OPENAI_API_KEY")
-        or ""
+    chat_api_key_env = (
+        os.environ.get("GRAMMOPHONE_CHAT_API_KEY") or ""
     ).strip()
-    if chat_model_env or (chat_base_env and chat_api_key):
+    default_chat_base = ""
+    default_chat_key = ""
+    if openrouter_key:
+        default_chat_base = openrouter_base
+        default_chat_key = openrouter_key
+    elif routerai_key:
+        default_chat_base = routerai_base
+        default_chat_key = routerai_key
+    if chat_model_env or chat_base_env or chat_api_key_env or default_chat_key:
         chat_model = chat_model_env or DEFAULT_CHAT_MODEL
-        base_url = chat_base_env or "https://api.openai.com/v1"
+        base_url = (
+            chat_base_env or default_chat_base or "https://api.openai.com/v1"
+        )
+        api_key = (
+            chat_api_key_env
+            or default_chat_key
+            or os.environ.get("OPENAI_API_KEY", "").strip()
+        )
         backends.append(
-            ChatBackend(base_url=base_url, api_key=chat_api_key, model=chat_model)
+            ChatBackend(base_url=base_url, api_key=api_key, model=chat_model)
         )
     if mode == "auto":
         return backends
