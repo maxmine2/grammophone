@@ -296,6 +296,7 @@ def test_hyphen_rules_positive_and_negative(morph: MorphAnalyzer) -> None:
     for tokens, expected in [
         (["кто", "то"], ["кто-то"]),
         (["кое", "кто"], ["кое-кто"]),
+        (["кое", "какие"], ["кое-какие"]),
         (["из", "за"], ["из-за"]),
     ]:
         edits = hyphens.particle_no_hyphen(_ctx(tokens, morph))

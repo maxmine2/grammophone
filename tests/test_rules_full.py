@@ -335,6 +335,15 @@ def test_caps_rules(morph: MorphAnalyzer) -> None:
     ) == [["январе"]]
     assert caps_rules.caps_lower_common(_ctx(["он", "русский"], morph)) == []
 
+    assert _repls(
+        caps_rules.upper_lower(_ctx(["дом", "Много", "В", "Он"], morph))
+    ) == [["много"], ["в"], ["он"]]
+    assert _repls(
+        caps_rules.upper_lower(_ctx(["дом", "Москва", "Роман"], morph))
+    ) == []
+    assert caps_rules.upper_lower(_ctx(["Много", "лет"], morph)) == []
+    assert caps_rules.upper_lower(_ctx(["дом", "Я"], morph)) == []
+
     assert _repls(caps_rules.caps_religion(_ctx("библия", morph))) == [["Библия"]]
     amb = caps_rules.caps_religion(_ctx("бог", morph))
     assert len(amb) == 1 and amb[0].ambiguous is True
@@ -402,6 +411,26 @@ def test_technical_rules(morph: MorphAnalyzer) -> None:
     assert _repls(
         technical_rules.hyphen_dash(_ctx(["слово", "-", "слово"], morph))
     ) == [["—"]]
+    assert _repls(
+        technical_rules.hyphen_dash(
+            _ctx(["Кто", "-", "то"], morph)
+        )
+    ) == [["Кто-то"]]
+    assert _repls(
+        technical_rules.hyphen_dash(
+            _ctx(["кое", "-", "какие"], morph)
+        )
+    ) == [["кое-какие"]]
+    assert _repls(
+        technical_rules.hyphen_dash(
+            _ctx(["пол", "-", "лимона"], morph)
+        )
+    ) == [["пол-лимона"]]
+    assert _repls(
+        technical_rules.hyphen_dash(
+            _ctx(["пол", "-", "дома"], morph)
+        )
+    ) == [["полдома"]]
     assert _repls(technical_rules.ellipsis(_ctx("...", morph))) == [["…"]]
     assert _repls(
         technical_rules.quotes_guillemets(_ctx(["\"", "привет", "\""], morph))

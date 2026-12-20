@@ -41,6 +41,7 @@ _FIXED_SPLIT = {
     "такимобразом": ["таким", "образом"],
 }
 _YO_AMBIG = {"все": "всё", "всём": "всём", "совершенный": "совершённый"}
+_POL_VOWELS = "аеёиоуыэюя"
 
 
 @register("keyboard_layout", needs=("pymorphy",), kind="det", default_on=True)
@@ -184,6 +185,41 @@ def hyphen_dash(ctx: SentenceCtx) -> list[Edit]:
                     start=i - 1,
                     end=i + 2,
                     repl=[tokens[i - 1] + "-" + tokens[i + 1]],
+                    type="hyphen_dash",
+                    source="rules:hyphen_dash",
+                    conf=0.85,
+                    frame=FRAME_W,
+                    triggers=["hyphen"],
+                )
+            )
+            continue
+        if left in {"кое", "кой"} and is_word_token(tokens[i + 1]):
+            edits.append(
+                Edit(
+                    start=i - 1,
+                    end=i + 2,
+                    repl=[tokens[i - 1] + "-" + tokens[i + 1]],
+                    type="hyphen_dash",
+                    source="rules:hyphen_dash",
+                    conf=0.85,
+                    frame=FRAME_W,
+                    triggers=["hyphen"],
+                )
+            )
+            continue
+        if left == "пол" and is_word_token(tokens[i + 1]):
+            right_token = tokens[i + 1]
+            needs_hyphen = (
+                right_token[:1].lower() in _POL_VOWELS
+                or right_token[:1].lower() == "л"
+                or right_token[:1].isupper()
+            )
+            separator = "-" if needs_hyphen else ""
+            edits.append(
+                Edit(
+                    start=i - 1,
+                    end=i + 2,
+                    repl=[tokens[i - 1] + separator + right_token],
                     type="hyphen_dash",
                     source="rules:hyphen_dash",
                     conf=0.85,

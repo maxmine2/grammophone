@@ -8,6 +8,7 @@ from grammophone.modules.rules.ortho_util import (
     has_grammeme,
     is_known,
     is_known_candidate,
+    is_known_only_proper,
     is_proper_only,
     iter_words,
     variant_edit,
@@ -63,7 +64,7 @@ def _single_char_subs(
     low: str, pairs: dict[str, tuple[str, ...] | str]
 ) -> set[str]:
     out: set[str] = set()
-    for pos in range(1, len(low)):
+    for pos in range(len(low)):
         targets = pairs.get(low[pos])
         if targets is None:
             continue
@@ -165,6 +166,8 @@ def _number_compatible(ctx: SentenceCtx, source: str, candidate: str) -> bool:
 
 
 def _pos_compatible(ctx: SentenceCtx, source: str, candidate: str) -> bool:
+    if is_known_only_proper(ctx, source):
+        return True
     parses = ctx.morph_analyzer.parse(source.lower())
     if any(
         "Abbr" in getattr(getattr(p, "tag", None), "grammemes", set())
@@ -186,9 +189,9 @@ _FAMILIES: tuple[tuple[str, Callable[[str], set[str]]], ...] = (
     ("duplicate", _duplicate_candidates),
     ("unstressed_dict", lambda low: _single_char_subs(low, _UNSTRESSED_PAIRS)),
     ("replace_phonetic", lambda low: _single_char_subs(low, _PHONETIC_PAIRS)),
+    ("drop_vowel", lambda low: _insert_candidates(low, _VOWELS)),
     ("replace_keyboard", _keyboard_candidates),
     ("translit_phonetic", _translit_candidates),
-    ("drop_vowel", lambda low: _insert_candidates(low, _VOWELS)),
     ("drop_consonant", lambda low: _insert_candidates(low, _INSERT_CONSONANTS)),
     ("swap_adj", _swap_adj_candidates),
     ("swap_dist", _swap_dist_candidates),
@@ -196,6 +199,8 @@ _FAMILIES: tuple[tuple[str, Callable[[str], set[str]]], ...] = (
 
 
 def _tag_score(ctx: SentenceCtx, source: str, candidate: str) -> int:
+    if is_known_only_proper(ctx, source):
+        return 0
     src = [
         set(getattr(getattr(p, "tag", None), "grammemes", set()))
         for p in ctx.morph_analyzer.parse(source.lower())
@@ -221,7 +226,9 @@ def _propose_token(
     ctx: SentenceCtx, token: str, families
 ) -> tuple[str, str] | None:
     low = token.lower()
-    if len(low) < 3 or is_known(ctx, token):
+    if len(low) < 2:
+        return None
+    if is_known(ctx, token) and not is_known_only_proper(ctx, token):
         return None
     if token.isupper():
         return None
@@ -240,9 +247,10 @@ def _propose_token(
                 continue
             if not is_known_candidate(ctx, candidate):
                 continue
-            if is_proper_only(ctx, candidate) and not has_grammeme(
-                ctx, token, "Name"
-            ):
+            source_name = has_grammeme(ctx, token, "Name") and not (
+                is_known_only_proper(ctx, token)
+            )
+            if is_proper_only(ctx, candidate) and not source_name:
                 continue
             if slug not in _NO_POS_CHECK and not _pos_compatible(
                 ctx, token, candidate
@@ -285,7 +293,13 @@ def _rule_edits(ctx: SentenceCtx, slug: str) -> list[Edit]:
         if proposed_slug != slug:
             continue
         edit = variant_edit(
-            ctx, i, token, candidate, slug, conf=_CONF.get(slug, 0.7)
+            ctx,
+            i,
+            token,
+            candidate,
+            slug,
+            conf=_CONF.get(slug, 0.7),
+            require_unknown=not is_known_only_proper(ctx, token),
         )
         if edit is not None:
             edits.append(edit)

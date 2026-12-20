@@ -159,7 +159,9 @@ def drop_noise_edits(sentences: list[Sentence], edits_by_sentence: dict[int, lis
             if edit_touches_protected(edit, sent.protected_o, len(sent.o_tokens)):
                 continue
             old = sent.o_tokens[edit.start:edit.end]
-            allow_case = edit.type.startswith("caps.") and len(old) == len(edit.repl)
+            allow_case = (
+                edit.type.startswith("caps.") or edit.type == "upper_lower"
+            ) and len(old) == len(edit.repl)
             if allow_case and all(
                 a.lower() == b.lower() for a, b in zip(old, edit.repl)
             ):

@@ -42,6 +42,7 @@ def test_drop_vowel_positive_and_negative(morph: MorphAnalyzer) -> None:
         (["вдовль"], "вдоволь"),
         (["гистграммы"], "гистограммы"),
         (["лтературное"], "литературное"),
+        (["Врч"], "Врач"),
     ]:
         assert _repls(typos.drop_vowel(_ctx(tokens, morph))) == [[expected]]
     for tokens in [["вдоволь"], ["кот"], ["пьяняще"]]:
@@ -76,6 +77,7 @@ def test_substitution_rules_positive_and_negative(morph: MorphAnalyzer) -> None:
         (["митодика"], "методика"),
         (["влеяние"], "влияние"),
         (["камода"], "комода"),
+        (["ат"], "от"),
     ]:
         assert _repls(typos.unstressed_dict(_ctx(tokens, morph))) == [
             [expected]

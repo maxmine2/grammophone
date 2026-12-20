@@ -17,7 +17,9 @@ def morph() -> MorphAnalyzer:
     return MorphAnalyzer()
 
 
-def test_rule_1_rejects_protected_and_non_cyrillic(morph: MorphAnalyzer) -> None:
+def test_rule_1_allows_punctuation_but_rejects_protected_words(
+    morph: MorphAnalyzer,
+) -> None:
     op = ("replace", 0, 1, 0, 1)
     protected = decide_op(["привет"], ["превет"], op, {0}, morph)
     assert protected.action == "reject"
@@ -25,13 +27,29 @@ def test_rule_1_rejects_protected_and_non_cyrillic(morph: MorphAnalyzer) -> None
     latin = decide_op(["abc"], ["abd"], op, set(), morph)
     assert latin.action == "reject"
     assert "non-Cyrillic" in latin.reason
+    punct = decide_op(["слово", "-", "слово"], ["слово", "—", "слово"],
+                      ("replace", 1, 2, 1, 2), set(), morph)
+    assert punct.action == "accept"
 
 
-def test_rule_2_rejects_punctuation_only(morph: MorphAnalyzer) -> None:
+def test_rule_2_allows_punctuation_only(morph: MorphAnalyzer) -> None:
     op = ("insert", 1, 1, 1, 2)
     decision = decide_op(["Он", "что"], ["Он", ",", "что"], op, set(), morph)
-    assert decision.action == "reject"
-    assert decision.reason == "punctuation-only"
+    assert decision.action == "accept"
+    assert decision.reason == "punctuation"
+
+
+def test_punctuation_merge_is_accepted(morph: MorphAnalyzer) -> None:
+    for old, new in [
+        (["Кто", "-", "то"], ["Кто-то"]),
+        (["кое", "-", "какие"], ["кое-какие"]),
+        (["пол", "-", "лимона"], ["пол-лимона"]),
+    ]:
+        op = ("replace", 0, len(old), 0, 1)
+        decision = decide_op(old, new, op, set(), morph)
+        assert decision.action == "accept", old
+        assert decision.repl == new
+        assert decision.reason == "merge/split"
 
 
 def test_rule_3_rejects_yo_e_only(morph: MorphAnalyzer) -> None:

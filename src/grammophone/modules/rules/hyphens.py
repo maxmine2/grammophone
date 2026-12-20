@@ -164,6 +164,12 @@ def particle_no_hyphen(ctx: SentenceCtx) -> list[Edit]:
             continue
         pair = (tokens[i].lower(), tokens[i + 1].lower())
         hyphenated = _PAIR_TO_HYPHEN.get(pair)
+        if (
+            hyphenated is None
+            and pair[0] in {"кое", "кой"}
+            and is_word_token(tokens[i + 1])
+        ):
+            hyphenated = f"{pair[0]}-{tokens[i + 1].lower()}"
         if hyphenated is None:
             continue
         if (

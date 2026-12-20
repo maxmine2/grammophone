@@ -56,6 +56,14 @@ _ABBR_UPPER = {
 }
 _ABBR_LOWER = {"вуз": "вуз"}
 _BOUNDARY_PUNCT = {".", "!", "?", "…", ":", ";", ",", "—", "–"}
+_UPPER_LOWER_POS = {
+    "NOUN", "ADJF", "ADJS", "VERB", "INFN", "ADVB", "NPRO", "PREP",
+    "CONJ", "PRCL", "NUMR", "PRED", "GRND", "COMP", "INTJ",
+}
+_UPPER_LOWER_KEEP = {
+    "я", "бог", "господь", "библия", "коран", "талмуд",
+}
+_SINGLE_LETTER_LOWER = {"А", "В", "И", "К", "О", "С", "У"}
 
 
 def _proper_only(parses) -> bool:
@@ -227,6 +235,45 @@ def caps_lower_common(ctx: SentenceCtx) -> list[Edit]:
                 type="caps.lower_common",
                 source="rules:caps.lower_common",
                 conf=0.7,
+                frame=FRAME_W,
+                triggers=["caps"],
+            )
+        )
+    return edits
+
+
+@register("upper_lower", needs=("pymorphy",), kind="det", default_on=True)
+def upper_lower(ctx: SentenceCtx) -> list[Edit]:
+    edits: list[Edit] = []
+    for i, token in enumerate(ctx.tokens):
+        if i == 0 or i in ctx.protected or not is_word_token(token):
+            continue
+        if not token[:1].isupper():
+            continue
+        low = token.lower()
+        if low in _UPPER_LOWER_KEEP or low in _POLITE_FORMS:
+            continue
+        if len(token) == 1:
+            if token not in _SINGLE_LETTER_LOWER:
+                continue
+        elif token.isupper():
+            continue
+        parses = ctx.morph_analyzer.parse(low)
+        if not parses:
+            continue
+        bags = [set(getattr(p.tag, "grammemes", set())) for p in parses]
+        if any(bag & _PROPER_TAGS for bag in bags):
+            continue
+        if not any(bag & _UPPER_LOWER_POS for bag in bags):
+            continue
+        edits.append(
+            Edit(
+                start=i,
+                end=i + 1,
+                repl=[low],
+                type="upper_lower",
+                source="rules:upper_lower",
+                conf=0.65,
                 frame=FRAME_W,
                 triggers=["caps"],
             )

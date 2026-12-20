@@ -243,8 +243,17 @@ def run_pipeline(
                 logger.debug("edit dropped, touches protected token: %s", edit)
                 continue
             if is_noise_edit(sent.o_tokens, edit.start, edit.end, edit.repl):
-                logger.debug("edit dropped as norm noise: %s", edit)
-                continue
+                old = sent.o_tokens[edit.start:edit.end]
+                allow_case = (
+                    edit.type.startswith("caps.")
+                    or edit.type == "upper_lower"
+                ) and len(old) == len(edit.repl) and all(
+                    a.lower() == b.lower()
+                    for a, b in zip(old, edit.repl)
+                )
+                if not allow_case:
+                    logger.debug("edit dropped as norm noise: %s", edit)
+                    continue
             clean.append(edit)
         edits_by_sentence[idx] = clean
 

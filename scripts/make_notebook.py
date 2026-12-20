@@ -17,21 +17,31 @@ GEMINI_OUT = ROOT / "notebooks" / "gemini_decisions2_colab.ipynb"
 CELLS: list[tuple[str, str]] = [
     (
         "markdown",
-        """# grammophone
+        """# grammophone (Colab T4)
 
-**Where to put the files** (Files panel on the left, `/content`):
+Use a **T4 GPU** runtime: `Runtime -> Change runtime type -> T4 GPU`.
+Then run all cells top to bottom; there is nothing to edit.
 
-- `input.txt` (or any number of `.txt` files) — Russian text to correct
-- `gold.m2` — optional reference for evaluation
-
-**Where to put the keys** (Secrets panel on the left, key icon):
-
-- `OPENROUTER_API_KEY`
-- `ROUTERAI_API_KEY`
-- `GRAMMOPHONE_WEIGHTS_URL`
-- `GRAMMOPHONE_WEIGHTS_SHA256`
-
-**How to start:** use a T4 GPU runtime, then run all cells top to bottom.""",
+- The install cell fetches the latest release from GitHub into
+  `/content/grammophone` and installs it editable.
+- Put your Russian text in `/content/input.txt` (or any number of `.txt`
+  files). If none are present, a sample `input.txt` is created automatically.
+- Optional: put a reference in `/content/gold.m2` (or Drive) to score your run.
+- Add keys in Colab Secrets (key icon on the left):
+  - `OPENROUTER_API_KEY` or `ROUTERAI_API_KEY` for `google/gemini-decision-2`
+    (the default `auto` backend). The chat fallback uses
+    `anthropic/claude-haiku-5.5` with the same key and base URL automatically.
+  - `KAGGLE_API_TOKEN` for the default Kaggle weights model
+    `maxbdk/grammophone_punct/pytorch/default`.
+  - Optional: `GRAMMOPHONE_WEIGHTS_TOKEN`, `GRAMMOPHONE_WEIGHTS_URL`,
+    `GRAMMOPHONE_WEIGHTS_SHA256`.
+- Weights are found automatically from `/content/punct_weights`, Google Drive
+  (`/content/drive/MyDrive/punct_weights`), or Kaggle (the default model).
+- All modules (`spelling,punct,rules`) and all punctuation labels are enabled.
+- Results are shown inline as tables (F1, failed sentences, most common
+  missed/spurious edits and quick fixes) plus the HTML report; no file downloads.
+- The all-data check evaluates every example pair; set `RUN_ALL_DATA_CHECK = False`
+  in its cell to skip it.""",
     ),
     (
         "code",
@@ -91,46 +101,123 @@ if (repo / ".git").is_dir():
 else:
     repo.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "clone", "--depth", "1", "--branch", ref, REPO_URL, str(repo)], check=True)
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-e", str(repo)], check=True)
+subprocess.run(
+    [sys.executable, "-m", "pip", "install", "-q", "-e", str(repo), "kagglehub", "pytest", "nbformat"],
+    check=True,
+)
 print("grammophone code:", repo, ref)
-if str(repo / "src") not in sys.path:
-    sys.path.insert(0, str(repo / "src"))""",
+if str(repo / "src") in sys.path:
+    sys.path.remove(str(repo / "src"))
+sys.path.insert(0, str(repo / "src"))""",
     ),
     (
         "code",
         """from grammophone.colab_helpers import configure_secrets
 
-status = configure_secrets([
+LLM_BACKEND = "auto"
+
+KEY_STATUS = configure_secrets([
     "OPENROUTER_API_KEY",
     "ROUTERAI_API_KEY",
+    "GRAMMOPHONE_WEIGHTS_TOKEN",
+    "KAGGLE_API_TOKEN",
     "GRAMMOPHONE_WEIGHTS_URL",
     "GRAMMOPHONE_WEIGHTS_SHA256",
 ])
-for name, state in status.items():
+for name, state in KEY_STATUS.items():
     print(f"{name}: {state}")""",
     ),
     (
         "code",
+        """import os
+import shutil
+from pathlib import Path
+from grammophone.colab_helpers import resolve_kaggle_weights, resolve_punct_weights
+
+KAGGLE_REF = "maxbdk/grammophone_punct/pytorch/default"
+PUNCT_WEIGHTS_DIR = "/content/punct_weights"
+DRIVE_WEIGHTS_DIR = "/content/drive/MyDrive/punct_weights"
+
+
+def _weights_ready(path: str) -> str:
+    if not path:
+        return ""
+    candidate = Path(path).expanduser()
+    if (
+        candidate.is_dir()
+        and (candidate / "config.json").is_file()
+        and (candidate / "model.safetensors").is_file()
+    ):
+        return str(candidate)
+    return ""
+
+
+candidates = [
+    PUNCT_WEIGHTS_DIR,
+    os.environ.get("GRAMMOPHONE_WEIGHTS_DIR", ""),
+    DRIVE_WEIGHTS_DIR,
+    "/content/models/grammophone_punct-ver4",
+    "/content/grammophone_punct-ver4",
+]
+weights_dir = next((found for c in candidates if (found := _weights_ready(c))), "")
+if not weights_dir:
+    try:
+        weights_dir = resolve_kaggle_weights(
+            KAGGLE_REF, "auto", target_dir=PUNCT_WEIGHTS_DIR
+        ) or ""
+    except Exception as exc:
+        print("Kaggle weights unavailable:", exc)
+        weights_dir = ""
+RESOLVED_WEIGHTS = resolve_punct_weights(
+    weights_dir, os.environ.get("GRAMMOPHONE_WEIGHTS_URL", "")
+)
+if RESOLVED_WEIGHTS is None:
+    raise RuntimeError(
+        "punct weights not found; set KAGGLE_API_TOKEN or GRAMMOPHONE_WEIGHTS_URL in Colab Secrets"
+    )
+if RESOLVED_WEIGHTS.startswith("/content/drive/") and RESOLVED_WEIGHTS != PUNCT_WEIGHTS_DIR:
+    local_weights = Path(PUNCT_WEIGHTS_DIR)
+    if not (local_weights / "model.safetensors").is_file():
+        print("copying punct weights from Drive to local disk...")
+        shutil.copytree(RESOLVED_WEIGHTS, local_weights, dirs_exist_ok=True)
+    RESOLVED_WEIGHTS = str(local_weights)
+os.environ["GRAMMOPHONE_WEIGHTS_DIR"] = RESOLVED_WEIGHTS
+print("punct weights:", RESOLVED_WEIGHTS)""",
+    ),
+    (
+        "code",
         """from pathlib import Path
-from google.colab import files
+from grammophone.colab_helpers import SAMPLE_TEXT
 
 TEXT_INPUTS = sorted(
-    str(path) for path in Path(".").glob("*.txt")
+    str(path) for path in Path("/content").glob("*.txt")
     if path.name != "out.txt"
 )
 if not TEXT_INPUTS:
-    uploaded = files.upload()
-    for name, data in uploaded.items():
-        Path(name).write_bytes(data)
-    TEXT_INPUTS = sorted(
-        name for name in uploaded if name.lower().endswith(".txt")
-    )
-if not TEXT_INPUTS:
-    Path("input.txt").write_text("", encoding="utf-8")
-    TEXT_INPUTS = [str(Path("input.txt"))]
+    sample_path = Path("/content/input.txt")
+    sample_path.write_text(SAMPLE_TEXT, encoding="utf-8")
+    TEXT_INPUTS = [str(sample_path)]
 OUTPUT_DIR = "outputs" if len(TEXT_INPUTS) > 1 else "."
 for name in TEXT_INPUTS:
     print(name, Path(name).stat().st_size, "bytes")""",
+    ),
+    (
+        "code",
+        """from IPython.display import Markdown, display
+from grammophone.colab_helpers import doctor_table, run_cli
+
+code, doctor_out = run_cli([
+    "grammophone", "doctor",
+    "--device", "cuda",
+    "--llm-backend", LLM_BACKEND,
+    "--weights-dir", RESOLVED_WEIGHTS,
+])
+display(Markdown(doctor_table(doctor_out)))
+code, probe_out = run_cli([
+    "grammophone", "probe",
+    "--llm-backend", LLM_BACKEND,
+])
+print("probe exit code:", code)""",
     ),
     (
         "code",
@@ -138,9 +225,24 @@ for name in TEXT_INPUTS:
 
 run_cli(["grammophone", "warmup"])
 if len(TEXT_INPUTS) > 1:
-    command = build_run_command(TEXT_INPUTS, out_m2=OUTPUT_DIR)
+    command = build_run_command(
+        TEXT_INPUTS,
+        out_m2=OUTPUT_DIR,
+        llm_backend=LLM_BACKEND,
+        budget_usd=0.05,
+        weights_dir=RESOLVED_WEIGHTS,
+        device="cuda",
+    )
 else:
-    command = build_run_command(TEXT_INPUTS[0])
+    command = build_run_command(
+        TEXT_INPUTS[0],
+        out_m2="out.m2",
+        debug_json="debug.json",
+        llm_backend=LLM_BACKEND,
+        budget_usd=0.05,
+        weights_dir=RESOLVED_WEIGHTS,
+        device="cuda",
+    )
 code, run_out = run_cli(command)
 print("exit code:", code)""",
     ),
@@ -148,10 +250,10 @@ print("exit code:", code)""",
         "code",
         """from pathlib import Path
 from IPython.display import HTML, Markdown, display
-from grammophone.colab_helpers import eval_markdown, run_cli
+from grammophone.analysis import evaluate_markdown, run_stats_markdown
+from grammophone.colab_helpers import run_cli
 
 multiple = len(TEXT_INPUTS) > 1
-to_download = []
 for input_path in TEXT_INPUTS:
     stem = Path(input_path).stem
     if multiple:
@@ -169,15 +271,55 @@ for input_path in TEXT_INPUTS:
         "--out", report_html,
     ])
     display(HTML(filename=report_html))
-    if Path("gold.m2").exists():
-        display(Markdown(eval_markdown(out_m2, "gold.m2", debug_json)))
-    for name in (out_m2, out_m2[:-3] + ".txt", report_html):
-        if Path(name).exists() and name not in to_download:
-            to_download.append(name)
+    gold_candidates = [
+        Path(input_path).with_suffix(".gold.m2"),
+        Path("/content/gold.m2"),
+        Path("/content/drive/MyDrive/gold.m2"),
+    ]
+    gold_path = next((p for p in gold_candidates if p.is_file()), None)
+    if gold_path is not None:
+        display(Markdown(evaluate_markdown(out_m2, str(gold_path), debug_json)))
+    else:
+        display(Markdown(run_stats_markdown(debug_json)))""",
+    ),
+    (
+        "code",
+        """import importlib
+import json
+import sys
+from pathlib import Path
+from IPython.display import Markdown, display
+from grammophone.colab_helpers import run_cli
 
-from google.colab import files
-for name in to_download:
-    files.download(name)""",
+REPO_DIR = Path("/content/grammophone")
+REPO_SRC = REPO_DIR / "src"
+if str(REPO_SRC) in sys.path:
+    sys.path.remove(str(REPO_SRC))
+sys.path.insert(0, str(REPO_SRC))
+for name in list(sys.modules):
+    if name == "grammophone" or name.startswith("grammophone."):
+        del sys.modules[name]
+importlib.invalidate_caches()
+import grammophone.analysis as analysis
+
+RUN_ALL_DATA_CHECK = True
+EVAL_JSON = Path("/content/eval_summary.json")
+if RUN_ALL_DATA_CHECK:
+    code, eval_out = run_cli([
+        sys.executable,
+        str(repo / "scripts" / "check_examples.py"),
+        "--device", "cuda",
+        "--llm-backend", LLM_BACKEND,
+        "--budget-usd", "0.05",
+        "--weights-dir", RESOLVED_WEIGHTS,
+        "--json-out", str(EVAL_JSON),
+    ])
+    print("check_examples exit code:", code)
+    if EVAL_JSON.is_file():
+        payload = json.loads(EVAL_JSON.read_text(encoding="utf-8"))
+        display(Markdown(analysis.render_check_examples_markdown(payload)))
+else:
+    print("all-data check skipped; set RUN_ALL_DATA_CHECK = True to run")""",
     ),
 ]
 

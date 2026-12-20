@@ -571,8 +571,13 @@ RULE_INFO.update({
         "`αрбуз` → `арбуз` (test_technical_rules)",
         "Dictionary-validated; Greek-only words stay unchanged.",
     ),
+    "upper_lower": (
+        "Mid-sentence capitalized common word is lowercased when all parses are common.",
+        "`дом Много В Он` → `дом много в он` (test_caps_rules)",
+        "Skips proper-name parses, all-caps abbreviations, polite `Вы` and religious names.",
+    ),
     "hyphen_dash": (
-        "Spaced hyphen joined (`из - за`), merged into particle/hyphenated word, or turned into a dash.",
+        "Spaced hyphen joined (`из - за`, `кое - какие`, `пол - лимона`), merged into particle/hyphenated word, or turned into a dash.",
         "`из - за` → `из-за`; `слово - слово` → `слово — слово` (test_technical_rules)",
         "Token-level only; spacing inside ordinary text is normalized by tokenization.",
     ),
@@ -651,7 +656,7 @@ GENERATOR_COVERAGE: list[tuple[str, str, str]] = [
     ("translit_phonetic", "rule: `translit_phonetic`", "Dictionary-validated loanword spelling."),
     ("translit_swap", "rule: `swap_adj`", "Adjacent long-word transposition handled by swap_adj."),
     ("unstressed_dict", "rule: `unstressed_dict`", "Dictionary-validated unstressed vowel confusion."),
-    ("upper_lower", "skipped", "Mid-sentence case-only edits are rejected as noise."),
+    ("upper_lower", "rule: `upper_lower`", "Dictionary-validated mid-sentence lowercasing of common words."),
     ("yt_it", "rule: `yt_it`", "Dictionary-validated -ыт → -ит after hushing."),
     ("yy_iy", "rule: `yy_iy`", "Dictionary-validated adjective ending."),
     ("z_s_prefix", "rule: `z_s_prefix`", "Prefix з/с voicing rule."),

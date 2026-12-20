@@ -69,6 +69,13 @@ def _known(morph: Any, token: str) -> bool:
     return bool(morph.word_is_known(token.lower()))
 
 
+def _known_word_or_parts(morph: Any, token: str) -> bool:
+    if _known(morph, token):
+        return True
+    parts = [part for part in token.split("-") if part]
+    return len(parts) > 1 and all(_known(morph, part) for part in parts)
+
+
 def _normal_form(parse: Any) -> str:
     return str(
         getattr(parse, "normal_form", None)
@@ -115,12 +122,23 @@ def decide_op(
     if tag == "equal":
         return OpDecision(action="equal", repl=new, reason="equal")
 
-    # 1. protected or non-Cyrillic original tokens
-    if any(i in protected_o or not _has_cyrillic(T0[i]) for i in range(i1, i2)):
+    # 1. protected or non-Cyrillic word tokens (punctuation may be edited)
+    if any(
+        i in protected_o
+        or (is_word_token(T0[i]) and not _has_cyrillic(T0[i]))
+        for i in range(i1, i2)
+    ):
         return OpDecision(action="reject", repl=new, reason="protected/non-Cyrillic")
-    # 2. punctuation-only on both sides
+    # 2. punctuation-only on both sides: allow SAGE to edit punctuation
     if _punct_only(old) and _punct_only(new):
-        return OpDecision(action="reject", repl=new, reason="punctuation-only")
+        return OpDecision(
+            action="accept",
+            repl=new,
+            type="spell",
+            source="sage",
+            conf=1.0,
+            reason="punctuation",
+        )
     # 3. е/ё only
     if _yo_equal(old, new):
         return OpDecision(action="reject", repl=new, reason="yo/e only")
@@ -152,7 +170,7 @@ def decide_op(
     # 6. 1:1 replacement unknown -> known
     if len(old) == 1 and len(new) == 1:
         orig, repl = old[0], new[0]
-        if not _known(morph, orig) and _known(morph, repl):
+        if not _known(morph, orig) and _known_word_or_parts(morph, repl):
             threshold = max(2, round(0.34 * len(orig)))
             if _dl(orig, repl) <= threshold:
                 return OpDecision(
@@ -167,7 +185,7 @@ def decide_op(
     if (
         len(old) != len(new)
         and "".join(norm(t) for t in old) == "".join(norm(t) for t in new)
-        and all(_known(morph, t) for t in new)
+        and all(_known_word_or_parts(morph, t) for t in new)
     ):
         return OpDecision(
             action="accept",
