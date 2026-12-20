@@ -62,7 +62,7 @@ Subcommands: `warmup`, `doctor`, `probe`, `eval`, `report`. `report --debug-json
 | `ROUTERAI_API_KEY` | unset | RouterAI decisions backend key (enables backend). |
 | `GRAMMOPHONE_ROUTERAI_BASE_URL` | https://routerai.ru/api/v1 | RouterAI base URL. |
 | `GRAMMOPHONE_ROUTERAI_DECISIONS_MODEL` | google/gemini-decision-2 (verify catalog) | RouterAI decisions model slug. |
-| `GRAMMOPHONE_CHAT_MODEL` | unset | Enables the optional chat backend when set. |
+| `GRAMMOPHONE_CHAT_MODEL` | anthropic/claude-haiku-5.5 | Chat model; set explicitly (or set chat base URL + key) to enable backend. |
 | `GRAMMOPHONE_CHAT_BASE_URL` | https://api.openai.com/v1 | Chat-completions base URL. |
 | `GRAMMOPHONE_CHAT_API_KEY` | unset (fallback OPENAI_API_KEY) | Chat backend key. |
 | `OPENAI_API_KEY` | unset | Fallback chat backend key. |

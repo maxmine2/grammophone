@@ -30,12 +30,13 @@ Use a **T4 GPU** runtime: `Runtime -> Change runtime type -> T4 GPU`.
 - Insert your key in the hidden prompt (or add it in Colab Secrets). Either
   `OPENROUTER_API_KEY` or `ROUTERAI_API_KEY` enables the decisions backend for
   `google/gemini-decision-2`.
-- `MODULES` defaults to `punct,rules` so SAGE is not downloaded; add `spelling`
-  if you want SAGE too.
+- `MODULES` defaults to all modules (`spelling,punct,rules`); remove
+  `spelling` if you do not want SAGE downloaded.
 - If your deployed punct code lives in your own fork or branch, edit `REPO_URL`
   and `REPO_REF` in the install cell.
 - The install cell clones/updates the repo at `/content/grammophone` from
-  `REPO_REF` (default `main`) and installs it editable, so code, tests and
+  `REPO_REF` (default `latest`, the newest tag or rolling `latest` tag; set
+  `main` for unreleased commits) and installs it editable, so code, tests and
   examples are all present. After pushing a new commit locally, re-run the
   install cell (no notebook or file uploads needed).
 
@@ -44,8 +45,9 @@ Run all cells top to bottom.""",
     (
         "code",
         """REPO_URL = "https://github.com/maxmine2/grammophone.git"  #@param {type:"string"}
-REPO_REF = "main"  #@param {type:"string"}
+REPO_REF = "latest"  #@param {type:"string"}
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -66,6 +68,23 @@ def resolve_ref(repo_url: str, ref: str) -> str:
     ]
     if ref in names:
         return ref
+    if ref.lower() == "latest":
+        tags = [
+            name for name in set(names)
+            if re.fullmatch(r"[vV]?\\d+(?:\\.\\d+)*", name)
+        ]
+        if tags:
+            chosen = max(
+                tags,
+                key=lambda name: tuple(
+                    int(part) for part in name.lstrip("vV").split(".")
+                ),
+            )
+            print(f"ref 'latest' -> {chosen!r}")
+            return chosen
+        if "main" in names:
+            print("ref 'latest': no tags found; using 'main'")
+            return "main"
     matches = [name for name in names if name.lower() == ref.lower()]
     if matches:
         print(f"ref {ref!r} not found; using {matches[0]!r}")
@@ -197,7 +216,7 @@ print("probe exit code:", code)""",
         """from grammophone.colab_helpers import build_run_command, run_cli
 
 BUDGET_USD = 0.05  #@param {type:"number"}
-MODULES = "punct,rules"  #@param {type:"string"}
+MODULES = "spelling,punct,rules"  #@param {type:"string"}
 PUNCT_LABELS = ",,.,!,?,…,—,:,;"  #@param {type:"string"}
 
 command = build_run_command(

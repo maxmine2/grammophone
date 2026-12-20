@@ -55,6 +55,11 @@ def main(argv: list[str] | None = None) -> int:
         "--no-push", action="store_true", help="commit locally without pushing"
     )
     parser.add_argument(
+        "--no-tag",
+        action="store_true",
+        help="do not move and push the rolling 'latest' tag",
+    )
+    parser.add_argument(
         "--dry-run", action="store_true", help="show planned actions only"
     )
     args = parser.parse_args(argv)
@@ -94,21 +99,33 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("no local changes to commit")
 
+    ref = branch
     if not args.no_push:
         if args.dry_run:
             print(f"would push branch {branch} to origin")
+            if not args.no_tag:
+                print("would update and push rolling tag 'latest'")
         else:
             push = _git("push", "-u", "origin", branch, check=False)
             if push.returncode != 0:
                 print(push.stdout, push.stderr, sep="")
                 return push.returncode
             print(f"pushed {branch} to origin")
+            if not args.no_tag:
+                _git("tag", "-f", "latest")
+                tag_push = _git("push", "-f", "origin", "latest", check=False)
+                if tag_push.returncode != 0:
+                    print(tag_push.stdout, tag_push.stderr, sep="")
+                    return tag_push.returncode
+                print("moved and pushed tag 'latest'")
+        if not args.no_tag:
+            ref = "latest"
 
     remote = _git("remote", "get-url", "origin", check=False)
     slug = repo_slug(remote.stdout) if remote.returncode == 0 else None
     if slug:
         print("\nopen in Colab (re-run the first cell after each push):")
-        for url in colab_urls(slug, branch):
+        for url in colab_urls(slug, ref):
             print("  " + url)
     return 0
 

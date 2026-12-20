@@ -36,8 +36,9 @@ CELLS: list[tuple[str, str]] = [
     (
         "code",
         """REPO_URL = "https://github.com/maxmine2/grammophone.git"  #@param {type:"string"}
-REPO_REF = "main"  #@param {type:"string"}
+REPO_REF = "latest"  #@param {type:"string"}
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -58,6 +59,23 @@ def resolve_ref(repo_url: str, ref: str) -> str:
     ]
     if ref in names:
         return ref
+    if ref.lower() == "latest":
+        tags = [
+            name for name in set(names)
+            if re.fullmatch(r"[vV]?\\d+(?:\\.\\d+)*", name)
+        ]
+        if tags:
+            chosen = max(
+                tags,
+                key=lambda name: tuple(
+                    int(part) for part in name.lstrip("vV").split(".")
+                ),
+            )
+            print(f"ref 'latest' -> {chosen!r}")
+            return chosen
+        if "main" in names:
+            print("ref 'latest': no tags found; using 'main'")
+            return "main"
     matches = [name for name in names if name.lower() == ref.lower()]
     if matches:
         print(f"ref {ref!r} not found; using {matches[0]!r}")

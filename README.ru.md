@@ -69,7 +69,7 @@ grammophone a.txt b.txt c.txt -o out_dir --format both --debug-json debug.json
 | `ROUTERAI_API_KEY` | Ключ RouterAI decisions |
 | `GRAMMOPHONE_ROUTERAI_BASE_URL` | Базовый URL RouterAI |
 | `GRAMMOPHONE_ROUTERAI_DECISIONS_MODEL` | Модель RouterAI |
-| `GRAMMOPHONE_CHAT_MODEL` | Включает chat-бэкенд |
+| `GRAMMOPHONE_CHAT_MODEL` | Модель chat-бэкенда (по умолчанию `anthropic/claude-haiku-5.5`) |
 | `GRAMMOPHONE_CHAT_BASE_URL` / `GRAMMOPHONE_CHAT_API_KEY` | Chat-бэкенд |
 | `GRAMMOPHONE_PRICE_IN_<NAME>` / `_OUT_<NAME>` | Цена за 1M токенов (USD) |
 | `GRAMMOPHONE_WEIGHTS_DIR` / `_URL` / `_SHA256` | Веса пунктуации |

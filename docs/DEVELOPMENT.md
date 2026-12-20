@@ -93,7 +93,9 @@ python scripts/ship.py -m "what changed"
 ```
 
 This regenerates the notebooks, commits all pending changes, pushes the current branch to
-`origin`, and prints the Colab URLs for that branch. In Colab, re-run the notebook's first
-cell: it fetches `REPO_REF` (default `main`) into `/content/grammophone`, resets the
-checkout to the fetched commit, and reinstalls the package editable. Use `--dry-run` to
-preview, `--no-push` to commit only, or `--no-regen` to skip notebook regeneration.
+`origin`, moves the rolling `latest` tag to the new commit, and prints the Colab URLs. In
+Colab, re-run the notebook's first cell: it fetches `REPO_REF` (default `latest`, resolved
+to the remote tag if present, else the newest version tag or `main`), resets the checkout
+to the fetched commit, and reinstalls the package editable. Use `--dry-run` to preview,
+`--no-push` to commit only, `--no-tag` to skip the tag update, or `--no-regen` to skip
+notebook regeneration.

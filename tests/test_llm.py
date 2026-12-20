@@ -153,6 +153,22 @@ def test_decisions_404_failover_to_chat(monkeypatch) -> None:
     assert result.answers["q0"][1] == pytest.approx(0.7)
 
 
+def test_chat_default_model_is_haiku(monkeypatch) -> None:
+    for key in (
+        "GRAMMOPHONE_CHAT_MODEL",
+        "GRAMMOPHONE_CHAT_BASE_URL",
+        "GRAMMOPHONE_CHAT_API_KEY",
+        "OPENAI_API_KEY",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    assert not [b for b in build_manager("auto").backends if b.name == "chat"]
+    monkeypatch.setenv("GRAMMOPHONE_CHAT_BASE_URL", "https://chat.test/v1")
+    monkeypatch.setenv("GRAMMOPHONE_CHAT_API_KEY", "key")
+    backends = build_manager("chat").backends
+    assert len(backends) == 1
+    assert backends[0].model == "anthropic/claude-haiku-5.5"
+
+
 def test_chat_response_format_retry_and_fenced_garbage(monkeypatch) -> None:
     calls = []
 

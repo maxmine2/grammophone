@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | `openrouter` | `DecisionsBackend` | `OPENROUTER_API_KEY`; model `google/gemini-decision-2`; path `/decisions` | base `https://openrouter.ai/api/v1` |
 | `routerai` | `DecisionsBackend` | `ROUTERAI_API_KEY`; `GRAMMOPHONE_ROUTERAI_BASE_URL`; `GRAMMOPHONE_ROUTERAI_DECISIONS_MODEL` | base `https://routerai.ru/api/v1`; model `google/gemini-decision-2` (VERIFY catalog slug) |
-| `chat` | `ChatBackend` | `GRAMMOPHONE_CHAT_MODEL` required to enable; `GRAMMOPHONE_CHAT_BASE_URL`; `GRAMMOPHONE_CHAT_API_KEY` or `OPENAI_API_KEY` | base `https://api.openai.com/v1`; path `/chat/completions` |
+| `chat` | `ChatBackend` | `GRAMMOPHONE_CHAT_MODEL` (default `anthropic/claude-haiku-5.5`); `GRAMMOPHONE_CHAT_BASE_URL`; `GRAMMOPHONE_CHAT_API_KEY` or `OPENAI_API_KEY` | enabled by `GRAMMOPHONE_CHAT_MODEL`, or chat base URL + key; base `https://api.openai.com/v1`; path `/chat/completions` |
 
 `--llm-backend {auto,openrouter,routerai,chat,none}` selects mode. Explicit non-auto mode
 only returns backends whose env credentials are present; missing credentials => empty list

@@ -1,6 +1,6 @@
 # grammophone
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/maxmine2/grammophone/blob/main/notebooks/grammophone_colab.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/maxmine2/grammophone/blob/latest/notebooks/grammophone_colab.ipynb)
 
 Russian GEC tool for spelling, punctuation and grammar correction. It outputs standard M2
 edit files, corrected plain text, and an HTML diff report. Every stage fails soft: missing
@@ -32,7 +32,10 @@ grammophone report --debug-json debug.json --input examples/sample.txt --out rep
 ### Update code in Colab (no uploads)
 
 The notebooks clone/pull this repo into `/content/grammophone` and install it editable, so
-code, tests and examples come straight from GitHub. The update loop is:
+code, tests and examples come straight from GitHub. `REPO_REF` defaults to `latest`, which
+resolves to the rolling `latest` tag updated by `ship.py` (or the newest version tag, or
+`main` if there are no tags; set `REPO_REF = "main"` for unreleased commits). The update
+loop is:
 
 1. Edit locally (notebooks are generated from `scripts/gemini_cells.py` and
    `scripts/make_notebook.py`; `ship.py` regenerates them automatically).
@@ -113,7 +116,7 @@ Main options:
 | `ROUTERAI_API_KEY` | Enables RouterAI decisions backend (fallback) |
 | `GRAMMOPHONE_ROUTERAI_BASE_URL` | RouterAI base URL (default `https://routerai.ru/api/v1`) |
 | `GRAMMOPHONE_ROUTERAI_DECISIONS_MODEL` | RouterAI decisions model slug (verify in catalog) |
-| `GRAMMOPHONE_CHAT_MODEL` | Enables optional chat backend when set |
+| `GRAMMOPHONE_CHAT_MODEL` | Chat model (default `anthropic/claude-haiku-5.5`); set it, or set chat base URL + key, to enable |
 | `GRAMMOPHONE_CHAT_BASE_URL` | Chat base URL (default `https://api.openai.com/v1`) |
 | `GRAMMOPHONE_CHAT_API_KEY` / `OPENAI_API_KEY` | Chat backend key |
 | `GRAMMOPHONE_PRICE_IN_<NAME>` / `GRAMMOPHONE_PRICE_OUT_<NAME>` | USD per 1M tokens override (e.g. `OPENROUTER`) |

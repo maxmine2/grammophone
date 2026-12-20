@@ -143,7 +143,7 @@ def run_doctor(config: Config) -> int:
             env_hint = {
                 "openrouter": "OPENROUTER_API_KEY",
                 "routerai": "ROUTERAI_API_KEY",
-                "chat": "GRAMMOPHONE_CHAT_MODEL",
+                "chat": "GRAMMOPHONE_CHAT_MODEL or GRAMMOPHONE_CHAT_BASE_URL + GRAMMOPHONE_CHAT_API_KEY",
             }[name]
             print(f"[FAIL] llm {name}: not configured ({env_hint} missing)")
             continue

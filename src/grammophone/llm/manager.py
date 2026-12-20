@@ -16,6 +16,7 @@ from grammophone.logging_utils import get_logger
 logger = get_logger(__name__)
 
 DEAD_HTTP_STATUSES = {400, 401, 402, 403, 404}
+DEFAULT_CHAT_MODEL = "anthropic/claude-haiku-5.5"
 
 
 @dataclass
@@ -68,19 +69,18 @@ def build_backends(llm_backend: str = "auto") -> list[Any]:
                 model=model,
             )
         )
-    chat_model = os.environ.get("GRAMMOPHONE_CHAT_MODEL", "").strip()
-    if chat_model:
-        base_url = (
-            os.environ.get("GRAMMOPHONE_CHAT_BASE_URL")
-            or "https://api.openai.com/v1"
-        )
-        api_key = (
-            os.environ.get("GRAMMOPHONE_CHAT_API_KEY")
-            or os.environ.get("OPENAI_API_KEY")
-            or ""
-        )
+    chat_model_env = os.environ.get("GRAMMOPHONE_CHAT_MODEL", "").strip()
+    chat_base_env = os.environ.get("GRAMMOPHONE_CHAT_BASE_URL", "").strip()
+    chat_api_key = (
+        os.environ.get("GRAMMOPHONE_CHAT_API_KEY")
+        or os.environ.get("OPENAI_API_KEY")
+        or ""
+    ).strip()
+    if chat_model_env or (chat_base_env and chat_api_key):
+        chat_model = chat_model_env or DEFAULT_CHAT_MODEL
+        base_url = chat_base_env or "https://api.openai.com/v1"
         backends.append(
-            ChatBackend(base_url=base_url, api_key=api_key, model=chat_model)
+            ChatBackend(base_url=base_url, api_key=chat_api_key, model=chat_model)
         )
     if mode == "auto":
         return backends

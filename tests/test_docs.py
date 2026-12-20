@@ -35,7 +35,7 @@ def test_notebook_is_up_to_date_and_valid() -> None:
     assert notebook.cells[0].cell_type == "markdown"
     text = "\n".join(cell.source for cell in notebook.cells)
     for needle in (
-        'REPO_REF = "main"',
+        'REPO_REF = "latest"',
         'REPO_URL = "https://github.com/maxmine2/grammophone.git"',
         '"/content/grammophone"',
         "OPENROUTER_API_KEY",
