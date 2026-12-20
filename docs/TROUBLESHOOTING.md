@@ -54,8 +54,9 @@ STATE_KEY observations are currently **unverified** in this repo (see
   space or run `grammophone warmup`. In `HANDOFF.md` a local network stall was resumed
   manually; the code relies on HF auto-download/resume.
 - **`examples/sample.txt` missing on fresh Colab**
-  `pip install git+...` installs the package only, not repo `examples/`. Clone the repo or
-  use the Colab notebook and upload `input.txt` (or place it in `/content`).
+  The notebook's first cell clones the repo to `/content/grammophone` and installs it
+  editable, so `examples/` and `tests/` are available at `/content/grammophone/...`.
+  Place input `*.txt` files in `/content` or point `INPUT_PATH` at a Drive path.
 - **Weights download sha mismatch**
   `ensure_weights` retries 3 times, then logs `punct weights unavailable ...; punct disabled`.
   Verify `GRAMMOPHONE_WEIGHTS_SHA256` matches the sha printed by `scripts/pack_weights.py`.

@@ -13,10 +13,13 @@ Use a **T4 GPU** runtime: `Runtime -> Change runtime type -> T4 GPU`.
   `PUNCT_WEIGHTS_URL`. The directory needs `config.json`, `model.safetensors`,
   `labels.json` and tokenizer files.
 - For private sharing, use either:
-  - Kaggle Models/Datasets: paste the full Kaggle URL (or handle) in `KAGGLE_REF`;
-    create a Kaggle API token at https://www.kaggle.com/settings/api and add it
-    in Colab Secrets as `KAGGLE_API_TOKEN` (or paste it at the hidden prompt).
-    Model URLs with `/pytorch/default/<version>` are supported.
+  - Kaggle Models/Datasets: `KAGGLE_REF` defaults to
+    `maxbdk/grammophone_punct/pytorch/default`; replace it with your own full
+    Kaggle URL (or handle) to use a different model. Create a Kaggle API token
+    at https://www.kaggle.com/settings/api and add it in Colab Secrets as
+    `KAGGLE_API_TOKEN` (or paste it at the hidden prompt). Model URLs with
+    `/pytorch/default/<version>` are supported. Clear `KAGGLE_REF` to use a
+    local directory or `PUNCT_WEIGHTS_URL` instead.
   - Google Drive: upload the weights folder to Drive, set `USE_GOOGLE_DRIVE = True`,
     and share the folder with your supervisor's account (viewer; not public).
   - Private Hugging Face repo: upload `punct-v1.tar.gz`, add your supervisor as a
@@ -31,14 +34,58 @@ Use a **T4 GPU** runtime: `Runtime -> Change runtime type -> T4 GPU`.
   if you want SAGE too.
 - If your deployed punct code lives in your own fork or branch, edit `REPO_URL`
   and `REPO_REF` in the install cell.
+- The install cell clones/updates the repo at `/content/grammophone` from
+  `REPO_REF` (default `main`) and installs it editable, so code, tests and
+  examples are all present. After pushing a new commit locally, re-run the
+  install cell (no notebook or file uploads needed).
 
 Run all cells top to bottom.""",
     ),
     (
         "code",
         """REPO_URL = "https://github.com/maxmine2/grammophone.git"  #@param {type:"string"}
-REPO_REF = "v1.0"  #@param {type:"string"}
-!pip install -q git+{REPO_URL}@{REPO_REF} kagglehub""",
+REPO_REF = "main"  #@param {type:"string"}
+
+import subprocess
+import sys
+from pathlib import Path
+
+
+def resolve_ref(repo_url: str, ref: str) -> str:
+    out = subprocess.run(
+        ["git", "ls-remote", "--heads", "--tags", repo_url],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    names = [
+        line.split("\\t", 1)[1]
+        .removeprefix("refs/heads/")
+        .removeprefix("refs/tags/")
+        .removesuffix("^{}")
+        for line in out.splitlines()
+        if "\\t" in line
+    ]
+    if ref in names:
+        return ref
+    matches = [name for name in names if name.lower() == ref.lower()]
+    if matches:
+        print(f"ref {ref!r} not found; using {matches[0]!r}")
+        return matches[0]
+    raise RuntimeError(f"ref {ref!r} not found on {repo_url}; available: {sorted(set(names))}")
+
+
+ref = resolve_ref(REPO_URL, REPO_REF)
+repo = Path("/content/grammophone")
+if (repo / ".git").is_dir():
+    subprocess.run(["git", "-C", str(repo), "fetch", "--depth", "1", "origin", ref], check=True)
+    subprocess.run(["git", "-C", str(repo), "checkout", "-f", "FETCH_HEAD"], check=True)
+else:
+    repo.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "clone", "--depth", "1", "--branch", ref, REPO_URL, str(repo)], check=True)
+subprocess.run(
+    [sys.executable, "-m", "pip", "install", "-q", "-e", str(repo), "kagglehub", "pytest", "nbformat"],
+    check=True,
+)
+print("grammophone code:", repo, ref)""",
     ),
     (
         "code",
@@ -73,7 +120,7 @@ from grammophone.colab_helpers import resolve_kaggle_weights, resolve_punct_weig
 
 PUNCT_WEIGHTS_DIR = "/content/punct_weights"  #@param {type:"string"}
 PUNCT_WEIGHTS_URL = ""  #@param {type:"string"}
-KAGGLE_REF = ""  #@param {type:"string"}
+KAGGLE_REF = "maxbdk/grammophone_punct/pytorch/default"  #@param {type:"string"}
 KAGGLE_KIND = "auto"  #@param ["auto", "model", "dataset"]
 
 weights_dir = ""
@@ -193,12 +240,40 @@ except Exception as exc:
     (
         "code",
         """import sys
+from grammophone.colab_helpers import run_cli
+
+EVAL_BENCHMARK_ONLY = False  #@param {type:"boolean"}
+EVAL_LIMIT = 0  #@param {type:"number"}
+EVAL_SHOW_FAILING = 3  #@param {type:"number"}
+EVAL_MODULES = MODULES  #@param {type:"string"}
+
+eval_args = [
+    sys.executable,
+    str(repo / "scripts" / "check_examples.py"),
+    "--device", "cuda",
+    "--llm-backend", LLM_BACKEND,
+    "--budget-usd", str(BUDGET_USD),
+    "--modules", EVAL_MODULES,
+    "--weights-dir", RESOLVED_WEIGHTS,
+    "--show-failing", str(int(EVAL_SHOW_FAILING)),
+]
+if EVAL_BENCHMARK_ONLY:
+    eval_args.append("--benchmark")
+if int(EVAL_LIMIT) > 0:
+    eval_args.extend(["--limit", str(int(EVAL_LIMIT))])
+code, eval_out = run_cli(eval_args)
+print("check_examples exit code:", code)""",
+    ),
+    (
+        "code",
+        """import sys
 from pathlib import Path
 from grammophone.colab_helpers import run_cli
 
 test_file = next(
     (
         p for p in (
+            Path("/content/grammophone/tests/test_gemini_decisions2.py"),
             Path("tests/test_gemini_decisions2.py"),
             Path("test_gemini_decisions2.py"),
         )

@@ -1,6 +1,6 @@
 # grammophone
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/maxmine2/grammophone/blob/v1.0/notebooks/grammophone_colab.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/maxmine2/grammophone/blob/main/notebooks/grammophone_colab.ipynb)
 
 Russian GEC tool for spelling, punctuation and grammar correction. It outputs standard M2
 edit files, corrected plain text, and an HTML diff report. Every stage fails soft: missing
@@ -29,6 +29,23 @@ Add `--debug-json debug.json` and then:
 grammophone report --debug-json debug.json --input examples/sample.txt --out report.html
 ```
 
+### Update code in Colab (no uploads)
+
+The notebooks clone/pull this repo into `/content/grammophone` and install it editable, so
+code, tests and examples come straight from GitHub. The update loop is:
+
+1. Edit locally (notebooks are generated from `scripts/gemini_cells.py` and
+   `scripts/make_notebook.py`; `ship.py` regenerates them automatically).
+2. Run one command to commit, push, and print the Colab links:
+
+```bash
+python scripts/ship.py -m "what changed"
+```
+
+3. Open the printed notebook link (or re-run the first cell in an already-open Colab tab).
+
+Nothing needs to be uploaded to Colab except your input text, keys and weights.
+
 ### Local development
 
 ```bash
@@ -37,7 +54,8 @@ pip install -e .
 pytest -q
 ```
 
-See the Colab notebook: [notebooks/grammophone_colab.ipynb](notebooks/grammophone_colab.ipynb).
+See the Colab notebooks: [notebooks/grammophone_colab.ipynb](notebooks/grammophone_colab.ipynb) and
+[notebooks/gemini_decisions2_colab.ipynb](notebooks/gemini_decisions2_colab.ipynb).
 Russian README: [README.ru.md](README.ru.md).
 
 ## CLI

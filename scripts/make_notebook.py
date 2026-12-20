@@ -35,8 +35,46 @@ CELLS: list[tuple[str, str]] = [
     ),
     (
         "code",
-        """TAG = "v1.0"  #@param {type:"string"}
-!pip install -q git+https://github.com/maxmine2/grammophone.git@{TAG}""",
+        """REPO_URL = "https://github.com/maxmine2/grammophone.git"  #@param {type:"string"}
+REPO_REF = "main"  #@param {type:"string"}
+
+import subprocess
+import sys
+from pathlib import Path
+
+
+def resolve_ref(repo_url: str, ref: str) -> str:
+    out = subprocess.run(
+        ["git", "ls-remote", "--heads", "--tags", repo_url],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    names = [
+        line.split("\\t", 1)[1]
+        .removeprefix("refs/heads/")
+        .removeprefix("refs/tags/")
+        .removesuffix("^{}")
+        for line in out.splitlines()
+        if "\\t" in line
+    ]
+    if ref in names:
+        return ref
+    matches = [name for name in names if name.lower() == ref.lower()]
+    if matches:
+        print(f"ref {ref!r} not found; using {matches[0]!r}")
+        return matches[0]
+    raise RuntimeError(f"ref {ref!r} not found on {repo_url}; available: {sorted(set(names))}")
+
+
+ref = resolve_ref(REPO_URL, REPO_REF)
+repo = Path("/content/grammophone")
+if (repo / ".git").is_dir():
+    subprocess.run(["git", "-C", str(repo), "fetch", "--depth", "1", "origin", ref], check=True)
+    subprocess.run(["git", "-C", str(repo), "checkout", "-f", "FETCH_HEAD"], check=True)
+else:
+    repo.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "clone", "--depth", "1", "--branch", ref, REPO_URL, str(repo)], check=True)
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-e", str(repo)], check=True)
+print("grammophone code:", repo, ref)""",
     ),
     (
         "code",

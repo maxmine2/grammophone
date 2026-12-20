@@ -82,6 +82,18 @@ def my_rule(ctx: SentenceCtx) -> list[Edit]:
 
 ## Adding a notebook change
 
-Edit cell strings in `scripts/make_notebook.py`, then run it and commit both scripts and
-`notebooks/grammophone_colab.ipynb`. Keep heavy logic in `grammophone.colab_helpers` /
+Edit cell strings in `scripts/make_notebook.py` / `scripts/gemini_cells.py`, then run it and
+commit both scripts and the notebooks. Keep heavy logic in `grammophone.colab_helpers` /
 `grammophone.report` instead of notebook cells. Run `nbformat.validate` via the test suite.
+
+## Shipping changes to Colab
+
+```bash
+python scripts/ship.py -m "what changed"
+```
+
+This regenerates the notebooks, commits all pending changes, pushes the current branch to
+`origin`, and prints the Colab URLs for that branch. In Colab, re-run the notebook's first
+cell: it fetches `REPO_REF` (default `main`) into `/content/grammophone`, resets the
+checkout to the fetched commit, and reinstalls the package editable. Use `--dry-run` to
+preview, `--no-push` to commit only, or `--no-regen` to skip notebook regeneration.

@@ -45,6 +45,7 @@ def test_gemini_decisions2_punct_colab(
         "probe",
         "report",
         "files.download",
+        "check_examples.py",
         "tests/test_gemini_decisions2.py",
     ):
         assert needle in text, needle
