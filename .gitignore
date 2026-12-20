@@ -8,6 +8,7 @@ __pycache__/
 
 # Internal development tools
 internal/
+examples/
 
 # Distribution / packaging
 .Python

@@ -202,6 +202,7 @@ def write_debug_json(
     edits_by_sentence: dict[int, list[Edit]],
     candidates: list[dict[str, object]] | None = None,
     version: str = "",
+    llm_cost_usd: float = 0.0,
 ) -> None:
     """Write debug JSON; failures are logged and skipped."""
 
@@ -209,6 +210,7 @@ def write_debug_json(
 
     payload = {
         "version": version,
+        "llm_cost_usd": llm_cost_usd,
         "sentences": [
             {
                 "idx": s.idx,

@@ -6,6 +6,7 @@ import re
 from typing import Any
 
 from grammophone.modules.context import SentenceCtx
+from grammophone.modules.rules.ortho_util import is_known, is_known_candidate
 from grammophone.modules.rules_registry import register
 from grammophone.textproc import is_word_token
 from grammophone.types import FRAME_W, Edit
@@ -14,6 +15,7 @@ SLUG = "nn.short_participle"
 GENERIC_SLUG = "nn.generic"
 _N_CLUSTER = re.compile(r"[нН]+")
 _ADJ_TAGS = {"ADJF", "PRTF", "ADJS"}
+_NN_ADJ_TAGS = _ADJ_TAGS | {"PRTS"}
 
 
 def _has_prts(parses: list[Any]) -> bool:
@@ -30,8 +32,16 @@ def nn_short_participle(ctx: SentenceCtx) -> list[Edit]:
             continue
         if "нн" not in token.lower():
             continue
+        if is_known(ctx, token):
+            if any(
+                not (set(getattr(p.tag, "grammemes", set())) & _NN_ADJ_TAGS)
+                for p in ctx.morph(i)
+            ):
+                continue
         variant = token.replace("нн", "н").replace("НН", "Н")
         if variant == token:
+            continue
+        if not is_known_candidate(ctx, variant):
             continue
         current_has_prts = _has_prts(ctx.morph(i))
         variant_has_prts = _has_prts(ctx.morph_analyzer.parse(variant.lower()))

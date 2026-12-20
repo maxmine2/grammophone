@@ -53,7 +53,9 @@ def test_cli_identity_produces_valid_m2(tmp_path: Path, capsys) -> None:
     expected = preprocess(read_text(SAMPLE))
     assert len(parsed) == len(expected)
     assert parsed[0].tokens == ["Он", "сказал", "что", "придёт", "завтра", "."]
-    assert parsed[0].edits == []
+    assert [
+        (e.start, e.end, e.repl, e.type) for e in parsed[0].edits
+    ] == [(2, 2, [","], "comma.subordinate")]
     assert "A -1 -1|||noop|||" in out.read_text(encoding="utf-8")
 
 
@@ -81,7 +83,7 @@ def test_cli_format_both_and_noop_style_none(tmp_path: Path) -> None:
     m2_text = out.read_text(encoding="utf-8")
     assert "noop" not in m2_text
     lines = text_out.read_text(encoding="utf-8").splitlines()
-    assert lines[0] == "Он сказал что придёт завтра."
+    assert lines[0] == "Он сказал, что придёт завтра."
     assert read_m2(out)[0].tokens[0] == "Он"
 
 
@@ -92,7 +94,7 @@ def test_cli_format_text_direct(tmp_path: Path) -> None:
     )
     assert code == 0
     content = out.read_text(encoding="utf-8")
-    assert content.splitlines()[0] == "Он сказал что придёт завтра."
+    assert content.splitlines()[0] == "Он сказал, что придёт завтра."
     assert "," in content.splitlines()[2]
 
 
@@ -162,7 +164,7 @@ def test_cli_stub_punct_produces_comma_edit(
         "grammophone.modules.punct.get_model", lambda config: _CommaPunct()
     )
     sample = tmp_path / "input.txt"
-    sample.write_text("Он сказал что придёт завтра.\n", encoding="utf-8")
+    sample.write_text("Он сказал правду.\n", encoding="utf-8")
     out = tmp_path / "out.m2"
     code = main([str(sample), "-o", str(out), "--llm-backend", "none"])
     assert code == 0
@@ -184,7 +186,7 @@ def test_cli_disable_punct_slug(
         "grammophone.modules.punct.get_model", lambda config: _CommaPunct()
     )
     sample = tmp_path / "input.txt"
-    sample.write_text("Он сказал что придёт завтра.\n", encoding="utf-8")
+    sample.write_text("Он сказал правду.\n", encoding="utf-8")
     out = tmp_path / "out.m2"
     code = main(
         [
@@ -233,3 +235,117 @@ def test_cli_tsya_fallback_edit(tmp_path: Path) -> None:
         ["учиться"],
         "tsya",
     )
+
+
+class _CountingPunct:
+    def __init__(self) -> None:
+        self.releases = 0
+
+    def predict(self, words: list[list[str]]) -> list[list[tuple[str, float]]]:
+        return [[("O", 0.0) for _ in word_list] for word_list in words]
+
+    def release(self) -> None:
+        self.releases += 1
+
+
+def test_cli_multiple_inputs_reuse_models_and_write_outputs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    first = tmp_path / "first.txt"
+    second = tmp_path / "second.txt"
+    first.write_text("Я малоко.\n", encoding="utf-8")
+    second.write_text("Он сказал правду.\n", encoding="utf-8")
+    out_dir = tmp_path / "out"
+    model = _CountingPunct()
+    model_calls: list[object] = []
+    release_calls: list[object] = []
+
+    def get_model(config):
+        model_calls.append(config)
+        return model
+
+    monkeypatch.setattr("grammophone.modules.punct.get_model", get_model)
+    monkeypatch.setattr(
+        "grammophone.modules.spelling.release_model",
+        lambda: release_calls.append(True),
+    )
+    code = main(
+        [
+            str(first),
+            str(second),
+            "-o",
+            str(out_dir),
+            "--format",
+            "both",
+            "--debug-json",
+            str(tmp_path / "debug.json"),
+            "--llm-backend",
+            "none",
+        ]
+    )
+    assert code == 0
+    assert len(model_calls) == 1
+    assert model.releases == 1
+    assert release_calls == [True]
+    assert (out_dir / "first.m2").exists()
+    assert (out_dir / "first.txt").exists()
+    assert (out_dir / "second.m2").exists()
+    assert (out_dir / "second.txt").exists()
+    assert (tmp_path / "debug.first.json").exists()
+    assert (tmp_path / "debug.second.json").exists()
+    assert len(read_m2(out_dir / "first.m2")) == 1
+    assert len(read_m2(out_dir / "second.m2")) == 1
+    out = capsys.readouterr().out
+    assert "total 2 files" in out
+    assert "cost $" in out
+
+
+def test_cli_multiple_inputs_reject_file_output(
+    tmp_path: Path, capsys
+) -> None:
+    first = tmp_path / "first.txt"
+    second = tmp_path / "second.txt"
+    first.write_text("Один.\n", encoding="utf-8")
+    second.write_text("Два.\n", encoding="utf-8")
+    out_file = tmp_path / "out.m2"
+    out_file.write_text("existing", encoding="utf-8")
+    code = main(
+        [
+            str(first),
+            str(second),
+            "-o",
+            str(out_file),
+            "--llm-backend",
+            "none",
+        ]
+    )
+    assert code == 1
+    assert "output directory" in capsys.readouterr().err
+
+
+def test_cli_multiple_inputs_debug_json_directory(
+    tmp_path: Path,
+) -> None:
+    first = tmp_path / "alpha.txt"
+    second = tmp_path / "beta.txt"
+    first.write_text("Один.\n", encoding="utf-8")
+    second.write_text("Два.\n", encoding="utf-8")
+    out_dir = tmp_path / "outputs"
+    debug_dir = tmp_path / "debugs"
+    code = main(
+        [
+            str(first),
+            str(second),
+            "-o",
+            str(out_dir),
+            "--debug-json",
+            str(debug_dir),
+            "--llm-backend",
+            "none",
+        ]
+    )
+    assert code == 0
+    assert (debug_dir / "alpha.json").exists()
+    assert (debug_dir / "beta.json").exists()

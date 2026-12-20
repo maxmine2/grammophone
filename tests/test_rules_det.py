@@ -147,22 +147,22 @@ def test_tsya_negative(morph: MorphAnalyzer) -> None:
 
 def test_tsya_ambiguous_when_both_variants_valid(morph: MorphAnalyzer) -> None:
     data_fin = StanzaData(
-        upos=["PRON", "VERB"],
-        lemma=["он", "учиться"],
-        feats=[{}, {"VerbForm": "Fin"}],
-        head=[1, -1],
-        deprel=["nsubj", "root"],
+        upos=["PRON", "PART", "VERB"],
+        lemma=["он", "же", "учиться"],
+        feats=[{}, {}, {"VerbForm": "Fin"}],
+        head=[2, 2, -1],
+        deprel=["nsubj", "advmod", "root"],
     )
     data_inf = StanzaData(
-        upos=["PRON", "VERB"],
-        lemma=["он", "учиться"],
-        feats=[{}, {"VerbForm": "Inf"}],
-        head=[1, -1],
-        deprel=["nsubj", "root"],
+        upos=["PRON", "PART", "VERB"],
+        lemma=["он", "же", "учиться"],
+        feats=[{}, {}, {"VerbForm": "Inf"}],
+        head=[2, 2, -1],
+        deprel=["nsubj", "advmod", "root"],
     )
-    ctx = _ctx(["Он", "учится"], morph, stanza=data_fin)
+    ctx = _ctx(["Он", "же", "учится"], morph, stanza=data_fin)
     ctx.reparse = lambda tokens: (
-        data_fin if tokens[1] == "учится" else data_inf
+        data_fin if tokens[2] == "учится" else data_inf
     )
     edits = tsya.tsya(ctx)
     assert len(edits) == 1
@@ -173,16 +173,32 @@ def test_tsya_ambiguous_when_both_variants_valid(morph: MorphAnalyzer) -> None:
 
 def test_tsya_stanza_none_valid_is_ambiguous(morph: MorphAnalyzer) -> None:
     data_bad = StanzaData(
-        upos=["PRON", "VERB"],
-        lemma=["он", "учиться"],
-        feats=[{}, {"VerbForm": "Inf"}],
-        head=[1, -1],
-        deprel=["nsubj", "parataxis"],
+        upos=["PRON", "PART", "VERB"],
+        lemma=["он", "же", "учиться"],
+        feats=[{}, {}, {"VerbForm": "Inf"}],
+        head=[2, 2, -1],
+        deprel=["nsubj", "advmod", "parataxis"],
     )
-    ctx = _ctx(["Он", "учится"], morph, stanza=data_bad)
+    ctx = _ctx(["Он", "же", "учится"], morph, stanza=data_bad)
     ctx.reparse = lambda tokens: data_bad
     edits = tsya.tsya(ctx)
     assert len(edits) == 1 and edits[0].ambiguous is True
+
+
+def test_tsya_heuristic_overrides_stanza(morph: MorphAnalyzer) -> None:
+    data_bad = StanzaData(
+        upos=["ADV", "VERB"],
+        lemma=["где", "говориться"],
+        feats=[{}, {"VerbForm": "Inf"}],
+        head=[1, -1],
+        deprel=["advmod", "acl:relcl"],
+    )
+    ctx = _ctx(["где", "говориться"], morph, stanza=data_bad)
+    ctx.reparse = lambda tokens: data_bad
+    edits = tsya.tsya(ctx)
+    assert len(edits) == 1
+    assert edits[0].repl == ["говорится"]
+    assert edits[0].ambiguous is False
 
 
 def test_run_rules_stage_caps_and_tsya_without_stanza(

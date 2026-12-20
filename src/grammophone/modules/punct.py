@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Sequence
+from typing import Any, Sequence
 
 from grammophone.config import Config
 from grammophone.logging_utils import get_logger
@@ -27,6 +27,7 @@ PUNCT_SLUGS: dict[str, str] = {
     ";": "punct.semicolon",
 }
 DEFAULT_SLUG = "punct.comma"
+_MODEL_UNSET = object()
 
 
 def slug_for_label(label: str) -> str:
@@ -209,6 +210,8 @@ def run_punct_stage(
     sentences: Sequence[Sentence],
     w_by_sentence: dict[int, list[str]],
     config: Config,
+    model: Any = _MODEL_UNSET,
+    release: bool = True,
 ) -> PunctResult:
     """Run punctuation prediction on W sentences and generate W-frame edits."""
 
@@ -223,7 +226,8 @@ def run_punct_stage(
             active.append((sent.idx, words))
     if not active:
         return result
-    model = get_model(config)
+    if model is _MODEL_UNSET:
+        model = get_model(config)
     if model is None:
         return result
     try:
@@ -232,11 +236,12 @@ def run_punct_stage(
         logger.warning("punct module skipped: %s", exc)
         return result
     finally:
-        try:
-            if hasattr(model, "release"):
-                model.release()
-        except Exception:  # noqa: BLE001
-            pass
+        if release:
+            try:
+                if hasattr(model, "release"):
+                    model.release()
+            except Exception:  # noqa: BLE001
+                pass
     if len(predictions) != len(active):
         logger.warning("punct model returned wrong number of sentences; skipping")
         return result

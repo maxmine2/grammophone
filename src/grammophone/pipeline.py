@@ -12,6 +12,7 @@ from grammophone.config import Config
 from grammophone.logging_utils import get_logger
 from grammophone.m2 import write_debug_json, write_outputs
 from grammophone.merge import merge_sentence
+from grammophone.session import PipelineSession
 from grammophone.textproc import (
     edit_touches_protected,
     is_noise_edit,
@@ -76,6 +77,7 @@ def _spelling_candidates(result: Any) -> list[dict[str, object]]:
 def _run_spelling_stage(
     sentences: list[Sentence],
     config: Config,
+    release_models: bool = True,
 ) -> tuple[
     dict[int, Alignment],
     dict[int, list[str]],
@@ -106,10 +108,11 @@ def _run_spelling_stage(
     except Exception as exc:  # noqa: BLE001 - fail soft
         logger.warning("spelling module skipped: %s", exc)
     finally:
-        try:
-            spelling_mod.release_model()
-        except Exception:  # noqa: BLE001
-            pass
+        if release_models:
+            try:
+                spelling_mod.release_model()
+            except Exception:  # noqa: BLE001
+                pass
     if not results:
         return alignments, w_by_sentence, segs_by_sentence, spans, candidates
     for result in results:
@@ -135,9 +138,11 @@ def run_pipeline(
     input_path: str | Path,
     output_path: str | Path,
     config: Config,
+    session: PipelineSession | None = None,
 ) -> PipelineResult:
     """Run preprocessing, spelling, punct, merge, W->O conversion and output."""
 
+    release_models = session is None
     text = read_text(input_path)
     sentences = preprocess(text)
     (
@@ -146,7 +151,9 @@ def run_pipeline(
         segs_by_sentence,
         spans,
         spelling_candidates,
-    ) = _run_spelling_stage(sentences, config)
+    ) = _run_spelling_stage(
+        sentences, config, release_models=release_models
+    )
 
     rule_edits: dict[int, list[Edit]] = {s.idx: [] for s in sentences}
     rule_spans: list[Span] = []
@@ -167,9 +174,18 @@ def run_pipeline(
         try:
             from grammophone.modules import punct as punct_mod
 
-            punct_result = punct_mod.run_punct_stage(
-                sentences, w_by_sentence, config
-            )
+            if session is None:
+                punct_result = punct_mod.run_punct_stage(
+                    sentences, w_by_sentence, config
+                )
+            else:
+                punct_result = punct_mod.run_punct_stage(
+                    sentences,
+                    w_by_sentence,
+                    config,
+                    model=session.get_punct_model(config),
+                    release=False,
+                )
             punct_candidates = list(punct_result.candidates)
             for sent in sentences:
                 punct_edits[sent.idx] = [
@@ -188,8 +204,17 @@ def run_pipeline(
         try:
             from grammophone.llm import arbiter
 
+            manager = None
+            budget = None
+            if session is not None:
+                manager, budget = session.get_llm(config)
             arb = arbiter.arbitrate_spans(
-                sentences, w_by_sentence, ambiguous_spans, config
+                sentences,
+                w_by_sentence,
+                ambiguous_spans,
+                config,
+                manager=manager,
+                budget=budget,
             )
             arb_edits = arb.edits_by_sentence
             arb_candidates = arb.candidates
@@ -266,6 +291,7 @@ def run_pipeline(
             edits_by_sentence,
             debug_candidates,
             version=__version__,
+            llm_cost_usd=llm_cost,
         )
 
     return PipelineResult(

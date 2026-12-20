@@ -1,0 +1,210 @@
+{
+  "meta": {
+    "label": "identity baseline (no edits)",
+    "pred": "no-edit M2 with the same tokens (models not run)",
+    "gold": "examples/synthetic.gold.m2",
+    "command": "grammophone eval --pred <identity_no_edits.m2> --gold examples/synthetic.gold.m2",
+    "note": "Synthetic gold uses corrupted sentences from error_generator; these numbers are not results on real text. The real model was not run on all 500 synthetic sentences in this environment (no punct weights/preprocessing snippet, CPU-only SAGE)."
+  },
+  "overall": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 440,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "f05": 0.0
+  },
+  "per_type": {
+    "double_single": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 47,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "drop_consonant": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 29,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "drop_vowel": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 47,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "duplicate": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 38,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "et_it": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "hard_soft": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "lower_upper": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 18,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "name_translit": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "ne_split": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "replace_keyboard": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 28,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "replace_phonetic": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 34,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "single_double": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "soft_hard": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "spell": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 15,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "swap_adj": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 21,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "swap_dist": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 21,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "translit_phonetic": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 39,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "translit_swap": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 15,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "unstressed_dict": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 36,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "upper_lower": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 43,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    },
+    "yy_iy": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f05": 0.0
+    }
+  },
+  "per_source": {}
+}
