@@ -12,6 +12,7 @@ import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -346,6 +347,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     try:
         sentences, gold_path, ranges = _resolve_inputs(args, out_dir)
     except (OSError, ValueError) as exc:
@@ -438,7 +440,7 @@ def main(argv: list[str] | None = None) -> int:
                 for future in as_completed(futures):
                     record_result(future.result())
 
-    pred_m2 = out_dir / "pred.m2"
+    pred_m2 = out_dir / f"pred_{timestamp}.m2"
     _write_m2_outputs(sentences, cached, pred_m2)
     pred = read_m2(pred_m2)
     gold = read_m2(gold_path)
@@ -448,8 +450,11 @@ def main(argv: list[str] | None = None) -> int:
     pair_section, pair_entries = _pair_markdown(ranges, pred_m2, gold_path)
     if pair_section:
         markdown = markdown + "\n" + pair_section
-    (out_dir / "summary.md").write_text(markdown + "\n", encoding="utf-8")
+    summary_md = out_dir / f"summary_{timestamp}.md"
+    summary_json = out_dir / f"summary_{timestamp}.json"
+    summary_md.write_text(markdown + "\n", encoding="utf-8")
     payload = {
+        "timestamp": timestamp,
         "model": args.model,
         "prompt": prompt,
         "prompt_sha": prompt_sha,
@@ -463,16 +468,16 @@ def main(argv: list[str] | None = None) -> int:
         "summary": summary,
         "pairs": pair_entries,
     }
-    (out_dir / "summary.json").write_text(
+    summary_json.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     print(markdown)
     print(
         f"\nwrote: {pred_m2.resolve()} "
-        f"{(out_dir / 'pred.txt').resolve()} "
-        f"{(out_dir / 'summary.md').resolve()} "
-        f"{(out_dir / 'summary.json').resolve()}"
+        f"{pred_m2.with_suffix('.txt').resolve()} "
+        f"{summary_md.resolve()} "
+        f"{summary_json.resolve()}"
     )
     if errors:
         print(f"\nerrors ({len(errors)}):")

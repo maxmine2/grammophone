@@ -93,15 +93,19 @@ def test_main_runs_pair_and_scores_with_analysis(monkeypatch, tmp_path: Path) ->
     assert code == 0
     assert len(calls) == 4
     assert {call[2] for call in calls} == {"fix spelling, punctuation and grammar"}
-    pred = read_m2(tmp_path / "pred.m2")
+    pred_paths = list(tmp_path.glob("pred_*.m2"))
+    assert len(pred_paths) == 1
+    pred = read_m2(pred_paths[0])
     assert len(pred) == 4
-    summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
+    summary_paths = list(tmp_path.glob("summary_*.json"))
+    assert len(summary_paths) == 1
+    summary = json.loads(summary_paths[0].read_text(encoding="utf-8"))
     assert summary["responses"] == 4
     assert summary["summary"]["overall"]["tp"] == 2
     assert summary["summary"]["overall"]["fn"] == 1
     assert summary["summary"]["overall"]["fp"] == 0
-    assert (tmp_path / "summary.md").is_file()
-    assert (tmp_path / "pred.txt").is_file()
+    assert len(list(tmp_path.glob("summary_*.md"))) == 1
+    assert pred_paths[0].with_suffix(".txt").is_file()
     records = [
         json.loads(line)
         for line in (tmp_path / "responses.jsonl").read_text(encoding="utf-8").splitlines()
