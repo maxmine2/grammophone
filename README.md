@@ -73,7 +73,7 @@ Main options:
 | `--budget-usd 0.05` | Hard USD estimate cap for LLM calls |
 | `--modules spelling,punct,rules` | Enabled modules |
 | `--disable slug,...` | Disable specific slugs/sources before merge |
-| `--punct-labels ","` | Enabled punctuation labels (default comma only) |
+| `--punct-labels` | Enabled punctuation labels (default all except en dash `–` and hyphen `-`) |
 | `--t-ins / --t-del / --t-rep` | Punctuation thresholds (default 0.60 / 0.85 / 0.85) |
 | `--weights-dir D` / `--weights-url U` | Punct weights directory or `.tar.gz` URL |
 | `--debug-json F` | Per-candidate debug JSON with statuses and reasons |

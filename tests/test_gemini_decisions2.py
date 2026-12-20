@@ -8,7 +8,11 @@ import nbformat
 
 from grammophone.budget import Budget
 from grammophone.cli import main
-from grammophone.colab_helpers import build_run_command, resolve_punct_weights
+from grammophone.colab_helpers import (
+    build_run_command,
+    parse_kaggle_ref,
+    resolve_punct_weights,
+)
 from grammophone.llm.base import Question
 from grammophone.llm.manager import build_backends, build_manager
 from grammophone.m2 import read_m2
@@ -28,6 +32,10 @@ def test_gemini_decisions2_punct_colab(
         "T4",
         "OPENROUTER_API_KEY",
         "ROUTERAI_API_KEY",
+        "GRAMMOPHONE_WEIGHTS_TOKEN",
+        "KAGGLE_API_TOKEN",
+        "KAGGLE_REF",
+        "kagglehub",
         "configure_secrets",
         "PUNCT_WEIGHTS_DIR",
         "resolve_punct_weights",
@@ -58,6 +66,12 @@ def test_gemini_decisions2_punct_colab(
     assert "--weights-url" in build_run_command(
         "input.txt", weights_url="https://example.test/punct.tar.gz"
     )
+    assert parse_kaggle_ref(
+        "https://www.kaggle.com/models/owner/model/pytorch/default/1"
+    ) == ("model", "owner/model/pytorch/default/1")
+    assert parse_kaggle_ref(
+        "https://www.kaggle.com/datasets/owner/dataset/versions/1"
+    ) == ("dataset", "owner/dataset")
 
     weights_dir = tmp_path / "deployed_punct"
     weights_dir.mkdir()

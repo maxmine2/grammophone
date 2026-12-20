@@ -91,12 +91,16 @@ def _download_archive(
     expected_sha: str | None,
     retries: int,
     retry_delay: float,
+    token: str | None = None,
 ) -> str:
+    headers = {"Authorization": f"Bearer {token}"} if token else None
     last_error: Exception | None = None
     for attempt in range(1, retries + 1):
         try:
             destination.parent.mkdir(parents=True, exist_ok=True)
-            with requests.get(url, stream=True, timeout=(30, 120)) as response:
+            with requests.get(
+                url, headers=headers, stream=True, timeout=(30, 120)
+            ) as response:
                 response.raise_for_status()
                 total = int(response.headers.get("content-length", 0) or 0)
                 chunks = response.iter_content(chunk_size=1024 * 1024)
@@ -148,6 +152,7 @@ def ensure_weights(
     sha256: str | None = None,
     retries: int = 3,
     retry_delay: float = 1.0,
+    token: str | None = None,
 ) -> Path | None:
     """Resolve the punct weights directory, downloading it if configured."""
 
@@ -168,11 +173,17 @@ def ensure_weights(
         logger.error(DISABLED_MSG)
         return None
 
+    auth_token = (
+        token
+        or os.environ.get("GRAMMOPHONE_WEIGHTS_TOKEN")
+        or os.environ.get("HF_TOKEN")
+        or None
+    )
     archive = cache.with_name(cache.name + ".tar.gz.part")
     temp_dir = cache.with_name(cache.name + ".tmp")
     try:
         actual_sha = _download_archive(
-            url, archive, expected_sha, retries, retry_delay
+            url, archive, expected_sha, retries, retry_delay, auth_token
         )
         if temp_dir.exists():
             shutil.rmtree(temp_dir)

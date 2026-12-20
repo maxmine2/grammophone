@@ -77,14 +77,18 @@ def test_replacement_needs_enabled_label() -> None:
 def test_bracket_gap_skipped() -> None:
     w = ["Он", "(", "сказал", ")", "что"]
     preds = [(",", 0.99), (",", 0.99), (",", 0.99)]
-    edits, _ = punct.generate_punct_edits(0, w, preds, Config())
+    edits, _ = punct.generate_punct_edits(
+        0, w, preds, Config(punct_labels=(",",))
+    )
     assert edits == []
 
 
 def test_last_gap_skipped_by_default() -> None:
     w = ["Он", "сказал"]
     preds = [("O", 0.0), (",", 0.99)]
-    edits, _ = punct.generate_punct_edits(0, w, preds, Config())
+    edits, _ = punct.generate_punct_edits(
+        0, w, preds, Config(punct_labels=(",",))
+    )
     assert edits == []
 
 
@@ -110,14 +114,18 @@ def test_multi_token_gap_skipped() -> None:
 def test_single_gap_not_enabled_skipped() -> None:
     w = ["Он", ";", "сказал"]
     preds = [("O", 0.99), ("O", 0.0)]
-    edits, _ = punct.generate_punct_edits(0, w, preds, Config())
+    edits, _ = punct.generate_punct_edits(
+        0, w, preds, Config(punct_labels=(",",))
+    )
     assert edits == []
 
 
 def test_disabled_predicted_label_skipped() -> None:
     w = ["Он", "сказал", "что"]
     preds = [("O", 0.0), (":", 0.99), ("O", 0.0)]
-    edits, _ = punct.generate_punct_edits(0, w, preds, Config())
+    edits, _ = punct.generate_punct_edits(
+        0, w, preds, Config(punct_labels=(",",))
+    )
     assert edits == []
 
 

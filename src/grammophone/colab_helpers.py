@@ -224,8 +224,87 @@ def resolve_punct_weights(
     found = ensure_weights(
         weights_dir=explicit or None,
         weights_url=str(weights_url).strip() or None,
+        token=os.environ.get("GRAMMOPHONE_WEIGHTS_TOKEN") or None,
     )
     return str(found) if found is not None else None
+
+
+def parse_kaggle_ref(ref: str) -> tuple[str, str]:
+    """Return (kind, handle) from a Kaggle URL or handle."""
+
+    text = str(ref).strip().rstrip("/")
+    if not text:
+        raise ValueError("empty Kaggle reference")
+    if "://" in text:
+        from urllib.parse import urlparse
+
+        parts = [p for p in urlparse(text).path.split("/") if p]
+        if parts[:1] == ["models"] and len(parts) >= 2:
+            return "model", "/".join(parts[1:])
+        if parts[:1] == ["datasets"] and len(parts) >= 3:
+            return "dataset", "/".join(parts[1:3])
+        raise ValueError(f"not a Kaggle model/dataset URL: {ref}")
+    lower = text.lower()
+    if lower.startswith(("datasets/", "dataset/")):
+        return "dataset", "/".join(text.split("/")[1:3])
+    if lower.startswith(("models/", "model/")):
+        return "model", "/".join(text.split("/")[1:])
+    if len(text.split("/")) == 2:
+        return "auto", text
+    return "model", text
+
+
+def _find_weights_dir(root: Path) -> Path | None:
+    dirs = [root]
+    if root.is_dir():
+        dirs.extend(sorted(p for p in root.rglob("*") if p.is_dir()))
+    for candidate in dirs:
+        if (
+            (candidate / "config.json").is_file()
+            and (candidate / "model.safetensors").is_file()
+        ):
+            return candidate
+    return None
+
+
+def resolve_kaggle_weights(
+    ref: str,
+    kind: str = "auto",
+    target_dir: str | Path | None = None,
+) -> str | None:
+    """Download punct weights from Kaggle Models or Datasets via kagglehub."""
+
+    if not str(ref).strip():
+        return None
+    try:
+        import kagglehub
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(
+            "kagglehub is required for Kaggle downloads: pip install kagglehub"
+        ) from exc
+    parsed_kind, handle = parse_kaggle_ref(ref)
+    if parsed_kind == "auto":
+        parsed_kind = "dataset" if str(kind).lower() == "dataset" else "model"
+    try:
+        downloaded = (
+            kagglehub.dataset_download(handle)
+            if parsed_kind == "dataset"
+            else kagglehub.model_download(handle)
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(f"Kaggle download failed for {handle}: {exc}") from exc
+    found = _find_weights_dir(Path(downloaded))
+    if found is None:
+        return None
+    if target_dir is not None:
+        target = Path(target_dir).expanduser()
+        if target.resolve() != found.resolve():
+            target.mkdir(parents=True, exist_ok=True)
+            for item in found.iterdir():
+                if item.is_file():
+                    shutil.copy2(item, target / item.name)
+            found = target
+    return str(found)
 
 
 def eval_markdown(

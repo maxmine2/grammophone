@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 DEFAULT_MODULES = ("spelling", "punct", "rules")
-DEFAULT_PUNCT_LABELS = (",",)
+DEFAULT_PUNCT_LABELS = (",", ".", "!", "?", "…", "—", ":", ";")
 DEFAULT_SOURCE_PRIORITIES = {
     "rules_det": 40,
     "punct": 30,
