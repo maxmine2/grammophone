@@ -52,8 +52,9 @@ raw JSON is logged once (truncated to 800 chars) and the question is treated as 
 
 - System prompt: careful Russian grammar judge, return only valid JSON.
 - User prompt: sentence(s) + questions + criteria; temperature 0.
+- For Claude Haiku models, `reasoning={"effort": "none"}` turns off reasoning.
 - Requests `response_format={"type":"json_object"}`; on HTTP 400 mentioning
-  `response_format`, retries once without it.
+  `response_format` or `reasoning`, retries once without that field.
 - Parses `choices[0].message.content` with `parse_json_loose` (fenced ```json blocks, prose
   around a JSON object/array, or plain JSON).
 

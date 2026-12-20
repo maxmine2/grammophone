@@ -14,6 +14,8 @@ from grammophone.logging_utils import get_logger
 
 logger = get_logger(__name__)
 
+REASONING_OFF = {"effort": "none"}
+
 
 def parse_json_loose(text: str) -> Any:
     """Parse JSON from plain, fenced, or linted-around content."""
@@ -70,6 +72,7 @@ class ChatBackend:
         path: str = "/chat/completions",
         timeout: float = 30.0,
         name: str = "chat",
+        reasoning: dict[str, Any] | None = None,
     ) -> None:
         self.name = name
         self.base_url = base_url.rstrip("/")
@@ -77,6 +80,7 @@ class ChatBackend:
         self.model = model
         self.path = path if path.startswith("/") else "/" + path
         self.timeout = timeout
+        self.reasoning = dict(reasoning) if reasoning else None
         self._logged_parse_failure = False
 
     def _url(self) -> str:
@@ -113,19 +117,26 @@ class ChatBackend:
             "temperature": 0,
             "response_format": {"type": "json_object"},
         }
+        if self.reasoning is not None:
+            body["reasoning"] = dict(self.reasoning)
         try:
             response = self._post(body)
             status = getattr(response, "status_code", None)
             raw_text = getattr(response, "text", "") or ""
-            if status == 400 and "response_format" in raw_text.lower():
-                retry_body = {
-                    key: value
-                    for key, value in body.items()
-                    if key != "response_format"
-                }
-                response = self._post(retry_body)
-                status = getattr(response, "status_code", None)
-                raw_text = getattr(response, "text", "") or ""
+            if status == 400:
+                lower = raw_text.lower()
+                retry_body = dict(body)
+                changed = False
+                if "response_format" in lower and "response_format" in retry_body:
+                    retry_body.pop("response_format")
+                    changed = True
+                if "reasoning" in lower and "reasoning" in retry_body:
+                    retry_body.pop("reasoning")
+                    changed = True
+                if changed:
+                    response = self._post(retry_body)
+                    status = getattr(response, "status_code", None)
+                    raw_text = getattr(response, "text", "") or ""
         except requests.RequestException as exc:
             return BackendResult(ok=False, error_kind="network", error=str(exc))
         if status is None or status < 200 or status >= 300:

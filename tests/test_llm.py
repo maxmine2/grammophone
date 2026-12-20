@@ -185,6 +185,36 @@ def test_chat_default_model_is_haiku(monkeypatch) -> None:
     assert chat.api_key == "ra-key"
 
 
+def test_haiku_chat_disables_reasoning(monkeypatch) -> None:
+    for key in (
+        "OPENROUTER_API_KEY",
+        "ROUTERAI_API_KEY",
+        "GRAMMOPHONE_ROUTERAI_BASE_URL",
+        "GRAMMOPHONE_CHAT_MODEL",
+        "GRAMMOPHONE_CHAT_BASE_URL",
+        "GRAMMOPHONE_CHAT_API_KEY",
+        "OPENAI_API_KEY",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or-key")
+    calls = []
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        calls.append(json)
+        if "reasoning" in json:
+            return _Resp(400, None, "Unknown field: reasoning")
+        content = '{"q0": {"choice": "alt0", "confidence": 0.7}}'
+        return _Resp(200, {"choices": [{"message": {"content": content}}]})
+
+    monkeypatch.setattr("grammophone.llm.chat_backend.requests.post", fake_post)
+    backend = build_manager("chat").backends[0]
+    result = backend.ask("sentence", QUESTIONS)
+    assert result.ok
+    assert calls[0]["reasoning"] == {"effort": "none"}
+    assert "reasoning" not in calls[1]
+    assert result.answers["q0"][0] == "alt0"
+
+
 def test_chat_response_format_retry_and_fenced_garbage(monkeypatch) -> None:
     calls = []
 

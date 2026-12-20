@@ -9,7 +9,7 @@ from typing import Any
 
 from grammophone.budget import Budget
 from grammophone.llm.base import BackendResult, Question
-from grammophone.llm.chat_backend import ChatBackend
+from grammophone.llm.chat_backend import REASONING_OFF, ChatBackend
 from grammophone.llm.decisions_backend import DecisionsBackend
 from grammophone.logging_utils import get_logger
 
@@ -94,7 +94,12 @@ def build_backends(llm_backend: str = "auto") -> list[Any]:
             or os.environ.get("OPENAI_API_KEY", "").strip()
         )
         backends.append(
-            ChatBackend(base_url=base_url, api_key=api_key, model=chat_model)
+            ChatBackend(
+                base_url=base_url,
+                api_key=api_key,
+                model=chat_model,
+                reasoning=REASONING_OFF if "haiku" in chat_model.lower() else None,
+            )
         )
     if mode == "auto":
         return backends
