@@ -237,6 +237,19 @@ def test_cli_tsya_fallback_edit(tmp_path: Path) -> None:
     )
 
 
+def test_cli_upper_lower_and_spaced_hyphen_rules(tmp_path: Path) -> None:
+    sample = tmp_path / "input.txt"
+    sample.write_text("Он съел пол - лимона и Много лет.\n", encoding="utf-8")
+    out = tmp_path / "out.m2"
+    code = main([str(sample), "-o", str(out), "--llm-backend", "none"])
+    assert code == 0
+    edits = read_m2(out)[0].edits
+    assert [(e.start, e.end, e.repl, e.type) for e in edits] == [
+        (2, 5, ["пол-лимона"], "hyphen_dash"),
+        (6, 7, ["много"], "upper_lower"),
+    ]
+
+
 class _CountingPunct:
     def __init__(self) -> None:
         self.releases = 0

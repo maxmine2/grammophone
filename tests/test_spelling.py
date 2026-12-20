@@ -128,6 +128,33 @@ def test_process_corrected_sentence_accepts_edit(morph: MorphAnalyzer) -> None:
     assert result.spans == []
 
 
+def test_process_corrected_sentence_accepts_punctuation_edits(
+    morph: MorphAnalyzer,
+) -> None:
+    sent = Sentence(
+        idx=0,
+        text="Он съел пол - лимона.",
+        o_tokens=["Он", "съел", "пол", "-", "лимона", "."],
+    )
+    result = process_corrected_sentence(
+        sent, "Он съел пол-лимона.", morph
+    )
+    assert result.w_tokens == ["Он", "съел", "пол-лимона", "."]
+    assert len(result.edits_o) == 1
+    edit = result.edits_o[0]
+    assert (edit.start, edit.end, edit.repl, edit.type) == (
+        2,
+        5,
+        ["пол-лимона"],
+        "spell",
+    )
+
+    comma = Sentence(idx=1, text="Он что.", o_tokens=["Он", "что", "."])
+    result = process_corrected_sentence(comma, "Он, что.", morph)
+    assert result.w_tokens == ["Он", ",", "что", "."]
+    assert result.edits_o[0].repl == [","]
+
+
 def test_process_corrected_sentence_arbitration_keeps_original(
     morph: MorphAnalyzer,
 ) -> None:
