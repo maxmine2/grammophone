@@ -6,46 +6,29 @@ GEMINI_CELLS: list[tuple[str, str]] = [
         """# grammophone: punct + Gemini Decisions 2 (Colab T4)
 
 Use a **T4 GPU** runtime: `Runtime -> Change runtime type -> T4 GPU`.
+Then run all cells top to bottom; there is nothing to edit.
 
-- Your punctuation model is already deployed. Set `PUNCT_WEIGHTS_DIR` to its
-  extracted directory (default `/content/punct_weights`; also checked:
-  `/content/models/grammophone_punct-ver4`) or paste an archive URL in
-  `PUNCT_WEIGHTS_URL`. The directory needs `config.json`, `model.safetensors`,
-  `labels.json` and tokenizer files.
-- For private sharing, use either:
-  - Kaggle Models/Datasets: `KAGGLE_REF` defaults to
-    `maxbdk/grammophone_punct/pytorch/default`; replace it with your own full
-    Kaggle URL (or handle) to use a different model. Create a Kaggle API token
-    at https://www.kaggle.com/settings/api and add it in Colab Secrets as
-    `KAGGLE_API_TOKEN` (or paste it at the hidden prompt). Model URLs with
-    `/pytorch/default/<version>` are supported. Clear `KAGGLE_REF` to use a
-    local directory or `PUNCT_WEIGHTS_URL` instead.
-  - Google Drive: upload the weights folder to Drive, set `USE_GOOGLE_DRIVE = True`,
-    and share the folder with your supervisor's account (viewer; not public).
-  - Private Hugging Face repo: upload `punct-v1.tar.gz`, add your supervisor as a
-    collaborator, put the `resolve/main/...` URL in `PUNCT_WEIGHTS_URL`, and set
-    `GRAMMOPHONE_WEIGHTS_TOKEN` (or `HF_TOKEN`) in Colab Secrets or the prompt.
-  - A private S3/R2/B2 bucket with a time-limited presigned GET URL also works in
-    `PUNCT_WEIGHTS_URL`.
-- Insert your key in the hidden prompt (or add it in Colab Secrets). Either
-  `OPENROUTER_API_KEY` or `ROUTERAI_API_KEY` enables the decisions backend for
-  `google/gemini-decision-2`.
-- `MODULES` defaults to all modules (`spelling,punct,rules`); remove
-  `spelling` if you do not want SAGE downloaded.
-- If your deployed punct code lives in your own fork or branch, edit `REPO_URL`
-  and `REPO_REF` in the install cell.
-- The install cell clones/updates the repo at `/content/grammophone` from
-  `REPO_REF` (default `latest`, the newest tag or rolling `latest` tag; set
-  `main` for unreleased commits) and installs it editable, so code, tests and
-  examples are all present. After pushing a new commit locally, re-run the
-  install cell (no notebook or file uploads needed).
-
-Run all cells top to bottom.""",
+- The install cell fetches the latest release from GitHub into
+  `/content/grammophone` and installs it editable.
+- Put your text in `/content/input.txt`. If it is missing or empty, a small
+  sample text is used automatically.
+- Add keys in Colab Secrets (key icon on the left):
+  - `OPENROUTER_API_KEY` or `ROUTERAI_API_KEY` for `google/gemini-decision-2`
+    (the default `auto` backend).
+  - `KAGGLE_API_TOKEN` for the default Kaggle weights model
+    `maxbdk/grammophone_punct/pytorch/default`.
+  - Optional: `GRAMMOPHONE_WEIGHTS_TOKEN`, `GRAMMOPHONE_WEIGHTS_URL`,
+    `GRAMMOPHONE_WEIGHTS_SHA256`.
+- Weights are found automatically from `/content/punct_weights`, Google Drive
+  (`/content/drive/MyDrive/punct_weights`), or Kaggle (the default model).
+- All modules (`spelling,punct,rules`) and all punctuation labels are enabled.
+- The optional all-data check is disabled by default; set
+  `RUN_ALL_DATA_CHECK = True` in its cell to run `scripts/check_examples.py`.""",
     ),
     (
         "code",
-        """REPO_URL = "https://github.com/maxmine2/grammophone.git"  #@param {type:"string"}
-REPO_REF = "latest"  #@param {type:"string"}
+        """REPO_URL = "https://github.com/maxmine2/grammophone.git"
+REPO_REF = "latest"
 
 import re
 import subprocess
@@ -110,7 +93,7 @@ print("grammophone code:", repo, ref)""",
         "code",
         """from grammophone.colab_helpers import configure_secrets
 
-LLM_BACKEND = "auto"  #@param ["auto", "openrouter", "routerai"]
+LLM_BACKEND = "auto"
 
 KEY_STATUS = configure_secrets([
     "OPENROUTER_API_KEY",
@@ -123,56 +106,54 @@ for name, state in KEY_STATUS.items():
     ),
     (
         "code",
-        """USE_GOOGLE_DRIVE = False  #@param {type:"boolean"}
-DRIVE_WEIGHTS_DIR = "/content/drive/MyDrive/punct_weights"  #@param {type:"string"}
-
-if USE_GOOGLE_DRIVE:
-    from google.colab import drive
-    drive.mount("/content/drive")""",
-    ),
-    (
-        "code",
         """import os
 import shutil
 from pathlib import Path
 from grammophone.colab_helpers import resolve_kaggle_weights, resolve_punct_weights
 
-PUNCT_WEIGHTS_DIR = "/content/punct_weights"  #@param {type:"string"}
-PUNCT_WEIGHTS_URL = ""  #@param {type:"string"}
-KAGGLE_REF = "maxbdk/grammophone_punct/pytorch/default"  #@param {type:"string"}
-KAGGLE_KIND = "auto"  #@param ["auto", "model", "dataset"]
+KAGGLE_REF = "maxbdk/grammophone_punct/pytorch/default"
+PUNCT_WEIGHTS_DIR = "/content/punct_weights"
+DRIVE_WEIGHTS_DIR = "/content/drive/MyDrive/punct_weights"
 
-weights_dir = ""
-if KAGGLE_REF.strip():
-    weights_dir = resolve_kaggle_weights(
-        KAGGLE_REF, KAGGLE_KIND, target_dir="/content/punct_weights"
-    ) or ""
-else:
-    candidates = [
-        PUNCT_WEIGHTS_DIR,
-        DRIVE_WEIGHTS_DIR if USE_GOOGLE_DRIVE else "",
-        os.environ.get("GRAMMOPHONE_WEIGHTS_DIR", ""),
-        "/content/models/grammophone_punct-ver4",
-        "/content/grammophone_punct-ver4",
-    ]
-    weights_dir = next(
-        (str(Path(c).expanduser()) for c in candidates if c and Path(c).expanduser().is_dir()),
-        "",
-    )
-if weights_dir:
-    missing = [
-        name for name in ("config.json", "model.safetensors", "labels.json")
-        if not (Path(weights_dir) / name).is_file()
-    ]
-    if missing:
-        print("warning: missing files in weights dir:", missing)
-RESOLVED_WEIGHTS = resolve_punct_weights(weights_dir, PUNCT_WEIGHTS_URL)
+
+def _weights_ready(path: str) -> str:
+    if not path:
+        return ""
+    candidate = Path(path).expanduser()
+    if (
+        candidate.is_dir()
+        and (candidate / "config.json").is_file()
+        and (candidate / "model.safetensors").is_file()
+    ):
+        return str(candidate)
+    return ""
+
+
+candidates = [
+    PUNCT_WEIGHTS_DIR,
+    os.environ.get("GRAMMOPHONE_WEIGHTS_DIR", ""),
+    DRIVE_WEIGHTS_DIR,
+    "/content/models/grammophone_punct-ver4",
+    "/content/grammophone_punct-ver4",
+]
+weights_dir = next((found for c in candidates if (found := _weights_ready(c))), "")
+if not weights_dir:
+    try:
+        weights_dir = resolve_kaggle_weights(
+            KAGGLE_REF, "auto", target_dir=PUNCT_WEIGHTS_DIR
+        ) or ""
+    except Exception as exc:
+        print("Kaggle weights unavailable:", exc)
+        weights_dir = ""
+RESOLVED_WEIGHTS = resolve_punct_weights(
+    weights_dir, os.environ.get("GRAMMOPHONE_WEIGHTS_URL", "")
+)
 if RESOLVED_WEIGHTS is None:
     raise RuntimeError(
-        "punct weights not found; set KAGGLE_REF, PUNCT_WEIGHTS_DIR or PUNCT_WEIGHTS_URL"
+        "punct weights not found; set KAGGLE_API_TOKEN or GRAMMOPHONE_WEIGHTS_URL in Colab Secrets"
     )
-if RESOLVED_WEIGHTS.startswith("/content/drive/") and RESOLVED_WEIGHTS != "/content/punct_weights":
-    local_weights = Path("/content/punct_weights")
+if RESOLVED_WEIGHTS.startswith("/content/drive/") and RESOLVED_WEIGHTS != PUNCT_WEIGHTS_DIR:
+    local_weights = Path(PUNCT_WEIGHTS_DIR)
     if not (local_weights / "model.safetensors").is_file():
         print("copying punct weights from Drive to local disk...")
         shutil.copytree(RESOLVED_WEIGHTS, local_weights, dirs_exist_ok=True)
@@ -188,7 +169,10 @@ SAMPLE_TEXT = (
     "Он тоже пришёл домой.\\n"
     "Он сказал что придёт завтра.\\n"
 )
-INPUT_PATH = Path("input.txt")  #@param {type:"string"}
+INPUT_PATH = Path("/content/input.txt")
+DRIVE_INPUT = Path("/content/drive/MyDrive/input.txt")
+if (not INPUT_PATH.exists() or not INPUT_PATH.read_text(encoding="utf-8").strip()) and DRIVE_INPUT.is_file():
+    INPUT_PATH = DRIVE_INPUT
 if not INPUT_PATH.exists() or not INPUT_PATH.read_text(encoding="utf-8").strip():
     INPUT_PATH.write_text(SAMPLE_TEXT, encoding="utf-8")
 print(INPUT_PATH.resolve(), INPUT_PATH.stat().st_size, "bytes")""",
@@ -215,19 +199,13 @@ print("probe exit code:", code)""",
         "code",
         """from grammophone.colab_helpers import build_run_command, run_cli
 
-BUDGET_USD = 0.05  #@param {type:"number"}
-MODULES = "spelling,punct,rules"  #@param {type:"string"}
-PUNCT_LABELS = ",,.,!,?,…,—,:,;"  #@param {type:"string"}
-
 command = build_run_command(
     str(INPUT_PATH),
     out_m2="out.m2",
     debug_json="debug.json",
     llm_backend=LLM_BACKEND,
-    budget_usd=BUDGET_USD,
-    modules=MODULES,
+    budget_usd=0.05,
     weights_dir=RESOLVED_WEIGHTS,
-    punct_labels=PUNCT_LABELS,
     device="cuda",
 )
 code, run_out = run_cli(command)
@@ -261,27 +239,19 @@ except Exception as exc:
         """import sys
 from grammophone.colab_helpers import run_cli
 
-EVAL_BENCHMARK_ONLY = False  #@param {type:"boolean"}
-EVAL_LIMIT = 0  #@param {type:"number"}
-EVAL_SHOW_FAILING = 3  #@param {type:"number"}
-EVAL_MODULES = MODULES  #@param {type:"string"}
-
-eval_args = [
-    sys.executable,
-    str(repo / "scripts" / "check_examples.py"),
-    "--device", "cuda",
-    "--llm-backend", LLM_BACKEND,
-    "--budget-usd", str(BUDGET_USD),
-    "--modules", EVAL_MODULES,
-    "--weights-dir", RESOLVED_WEIGHTS,
-    "--show-failing", str(int(EVAL_SHOW_FAILING)),
-]
-if EVAL_BENCHMARK_ONLY:
-    eval_args.append("--benchmark")
-if int(EVAL_LIMIT) > 0:
-    eval_args.extend(["--limit", str(int(EVAL_LIMIT))])
-code, eval_out = run_cli(eval_args)
-print("check_examples exit code:", code)""",
+RUN_ALL_DATA_CHECK = False
+if RUN_ALL_DATA_CHECK:
+    code, eval_out = run_cli([
+        sys.executable,
+        str(repo / "scripts" / "check_examples.py"),
+        "--device", "cuda",
+        "--llm-backend", LLM_BACKEND,
+        "--budget-usd", "0.05",
+        "--weights-dir", RESOLVED_WEIGHTS,
+    ])
+    print("check_examples exit code:", code)
+else:
+    print("all-data check skipped; set RUN_ALL_DATA_CHECK = True to run")""",
     ),
     (
         "code",

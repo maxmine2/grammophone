@@ -35,8 +35,8 @@ CELLS: list[tuple[str, str]] = [
     ),
     (
         "code",
-        """REPO_URL = "https://github.com/maxmine2/grammophone.git"  #@param {type:"string"}
-REPO_REF = "latest"  #@param {type:"string"}
+        """REPO_URL = "https://github.com/maxmine2/grammophone.git"
+REPO_REF = "latest"
 
 import re
 import subprocess
